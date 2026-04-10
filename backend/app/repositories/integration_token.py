@@ -20,6 +20,7 @@ async def create(
     db: AsyncSession,
     *,
     user_id: UUID,
+    provider: str,
     name: str,
     token_hash: str,
     scopes: list[str],
@@ -28,6 +29,7 @@ async def create(
     """Create a new integration token record."""
     token = IntegrationToken(
         user_id=user_id,
+        provider=provider,
         name=name,
         token_hash=token_hash,
         scopes=scopes,
@@ -66,13 +68,14 @@ async def get_by_id_and_user(
 async def list_by_user(
     db: AsyncSession,
     user_id: UUID,
+    *,
+    provider: str | None = None,
 ) -> list[IntegrationToken]:
     """List all integration tokens for a user."""
-    result = await db.execute(
-        select(IntegrationToken)
-        .where(IntegrationToken.user_id == user_id)
-        .order_by(IntegrationToken.created_at.desc())
-    )
+    query = select(IntegrationToken).where(IntegrationToken.user_id == user_id)
+    if provider is not None:
+        query = query.where(IntegrationToken.provider == provider)
+    result = await db.execute(query.order_by(IntegrationToken.created_at.desc()))
     return list(result.scalars().all())
 
 

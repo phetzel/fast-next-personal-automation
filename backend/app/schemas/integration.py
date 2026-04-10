@@ -1,4 +1,4 @@
-"""Schemas for OpenClaw integration token and ingestion APIs."""
+"""Schemas for integration tokens and OpenClaw APIs."""
 
 from datetime import datetime
 from typing import Any, Literal
@@ -6,7 +6,7 @@ from uuid import UUID
 
 from pydantic import Field, model_validator
 
-from app.db.models.integration_token import DEFAULT_OPENCLAW_SCOPES
+from app.db.models.integration_token import DEFAULT_OPENCLAW_SCOPES, IntegrationProvider
 from app.schemas.base import BaseSchema
 
 
@@ -22,6 +22,7 @@ class OpenClawTokenRead(BaseSchema):
     """Token metadata returned by integration token APIs."""
 
     id: UUID
+    provider: str = Field(default=IntegrationProvider.OPENCLAW.value)
     name: str
     scopes: list[str]
     is_active: bool

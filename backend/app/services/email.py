@@ -292,7 +292,9 @@ class EmailService:
             ScheduledTaskCreate(
                 name="Email job sync",
                 description="Default Gmail sync created when you connect email.",
+                schedule_kind="pipeline",
                 pipeline_name="email_sync_jobs",
+                agent_task_type=None,
                 cron_expression=_build_default_sync_cron(settings.EMAIL_SYNC_INTERVAL_MINUTES),
                 timezone="UTC",
                 enabled=True,

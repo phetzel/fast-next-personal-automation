@@ -72,6 +72,31 @@ async def get_by_ids_and_user(
     return list(result.scalars().all())
 
 
+async def get_jobs_needing_application_analysis(
+    db: AsyncSession,
+    user_id: UUID,
+    *,
+    limit: int = 10,
+) -> list[Job]:
+    """Fetch jobs that still need explicit application-page analysis."""
+    result = await db.execute(
+        select(Job)
+        .where(
+            Job.user_id == user_id,
+            Job.deleted_at.is_(None),
+            Job.status.in_([JobStatus.NEW.value, JobStatus.ANALYZED.value]),
+            or_(Job.analyzed_at.is_(None), ~_application_analysis_expression()),
+            Job.applied_at.is_(None),
+        )
+        .order_by(
+            Job.relevance_score.desc().nullslast(),
+            Job.created_at.desc(),
+        )
+        .limit(limit)
+    )
+    return list(result.scalars().all())
+
+
 def _apply_filters(query: Select, user_id: UUID, filters: JobFilters) -> Select:
     """Apply filters to a job query (excludes soft-deleted jobs)."""
     query = query.where(Job.user_id == user_id, Job.deleted_at.is_(None))

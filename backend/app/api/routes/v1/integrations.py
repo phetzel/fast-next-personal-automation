@@ -6,8 +6,10 @@ from uuid import UUID
 from fastapi import APIRouter, status
 
 from app.api.deps import (
+    AgentTaskSvc,
     CurrentUser,
     DBSession,
+    IntegrationTokenDep,
     IntegrationTokenSvc,
     JobSvc,
     OpenClawAnalyzeToken,
@@ -21,6 +23,17 @@ from app.db.models.job import JobStatus
 from app.pipelines.action_base import PipelineContext, PipelineSource
 from app.pipelines.registry import execute_pipeline
 from app.repositories import job_profile_repo
+from app.schemas.agent_task import (
+    AgentTaskClaimRequest,
+    AgentTaskClaimResponse,
+    AgentTaskCompleteRequest,
+    AgentTaskFailRequest,
+    AgentTaskHeartbeatResponse,
+    AgentTaskMutationResponse,
+    AgentTaskRead,
+    AgentTaskTypeInfo,
+    AgentTaskTypeListResponse,
+)
 from app.schemas.integration import (
     OpenClawApplySuccessRequest,
     OpenClawJobAnalyzeRequest,
@@ -43,6 +56,7 @@ def _token_to_read(token: IntegrationToken) -> OpenClawTokenRead:
     """Map token model to API response schema."""
     return OpenClawTokenRead(
         id=token.id,
+        provider=token.provider,
         name=token.name,
         scopes=token.scopes,
         is_active=token.is_active,
@@ -51,6 +65,11 @@ def _token_to_read(token: IntegrationToken) -> OpenClawTokenRead:
         last_used_at=token.last_used_at,
         expires_at=token.expires_at,
     )
+
+
+def _agent_task_to_read(task) -> AgentTaskRead:
+    """Map an agent task model to the API response schema."""
+    return AgentTaskRead.model_validate(task)
 
 
 def _job_attributes_from_openclaw_payload(job) -> dict:
@@ -112,8 +131,96 @@ async def list_openclaw_tokens(
     token_service: IntegrationTokenSvc,
 ) -> OpenClawTokenListResponse:
     """List OpenClaw tokens for the current user."""
-    tokens = await token_service.list_tokens_for_user(current_user.id)
+    tokens = await token_service.list_tokens_for_user(current_user.id, provider="openclaw")
     return OpenClawTokenListResponse(items=[_token_to_read(t) for t in tokens], total=len(tokens))
+
+
+@router.get("/agents/task-types", response_model=AgentTaskTypeListResponse)
+async def list_agent_task_types(
+    current_user: CurrentUser,
+    agent_task_service: AgentTaskSvc,
+) -> AgentTaskTypeListResponse:
+    """List registered machine-claimable agent task types."""
+    task_types = agent_task_service.list_task_types()
+    return AgentTaskTypeListResponse(
+        task_types=[AgentTaskTypeInfo(**task_type) for task_type in task_types],
+        total=len(task_types),
+    )
+
+
+@router.post("/agents/tasks/claim", response_model=AgentTaskClaimResponse)
+async def claim_agent_tasks(
+    payload: AgentTaskClaimRequest,
+    integration_token: IntegrationTokenDep,
+    agent_task_service: AgentTaskSvc,
+    db: DBSession,
+) -> AgentTaskClaimResponse:
+    """Claim due agent work for an external machine agent."""
+    tasks = await agent_task_service.claim_tasks(
+        integration_token,
+        areas=payload.areas,
+        task_types=payload.task_types,
+        limit=payload.limit,
+    )
+    await db.commit()
+    return AgentTaskClaimResponse(
+        tasks=[_agent_task_to_read(task) for task in tasks], total=len(tasks)
+    )
+
+
+@router.post("/agents/tasks/{task_id}/heartbeat", response_model=AgentTaskHeartbeatResponse)
+async def heartbeat_agent_task(
+    task_id: UUID,
+    integration_token: IntegrationTokenDep,
+    agent_task_service: AgentTaskSvc,
+    db: DBSession,
+) -> AgentTaskHeartbeatResponse:
+    """Extend the lease for a currently claimed agent task."""
+    task = await agent_task_service.heartbeat_task(task_id, integration_token)
+    await db.commit()
+    return AgentTaskHeartbeatResponse(task=_agent_task_to_read(task))
+
+
+@router.post("/agents/tasks/{task_id}/complete", response_model=AgentTaskMutationResponse)
+async def complete_agent_task(
+    task_id: UUID,
+    payload: AgentTaskCompleteRequest,
+    integration_token: IntegrationTokenDep,
+    agent_task_service: AgentTaskSvc,
+    db: DBSession,
+) -> AgentTaskMutationResponse:
+    """Complete a claimed task and persist its typed result."""
+    task, applied_summary = await agent_task_service.complete_task(
+        task_id,
+        integration_token,
+        result_data=payload.result,
+    )
+    await db.commit()
+    return AgentTaskMutationResponse(
+        task=_agent_task_to_read(task), applied_summary=applied_summary
+    )
+
+
+@router.post("/agents/tasks/{task_id}/fail", response_model=AgentTaskMutationResponse)
+async def fail_agent_task(
+    task_id: UUID,
+    payload: AgentTaskFailRequest,
+    integration_token: IntegrationTokenDep,
+    agent_task_service: AgentTaskSvc,
+    db: DBSession,
+) -> AgentTaskMutationResponse:
+    """Mark a claimed task failed, optionally making it retryable."""
+    task, applied_summary = await agent_task_service.fail_task(
+        task_id,
+        integration_token,
+        error=payload.error,
+        retryable=payload.retryable,
+        details=payload.details,
+    )
+    await db.commit()
+    return AgentTaskMutationResponse(
+        task=_agent_task_to_read(task), applied_summary=applied_summary
+    )
 
 
 @router.delete("/openclaw/tokens/{token_id}", status_code=status.HTTP_204_NO_CONTENT)

@@ -54,6 +54,10 @@ export const queryKeys = {
     list: () => [...queryKeys.schedules.all, "list"] as const,
     occurrences: (params?: unknown) => [...queryKeys.schedules.all, "occurrences", params] as const,
   },
+  agentTasks: {
+    all: ["agent-tasks"] as const,
+    taskTypes: () => [...queryKeys.agentTasks.all, "task-types"] as const,
+  },
   openClaw: {
     all: ["openclaw"] as const,
     tokens: () => [...queryKeys.openClaw.all, "tokens"] as const,

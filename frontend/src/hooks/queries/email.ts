@@ -156,14 +156,11 @@ export function useRunEmailTriageMutation() {
 
 export function useReviewEmailTriageMessageMutation() {
   return useMutation({
-    mutationFn: ({
-      messageId,
-      input,
-    }: {
-      messageId: string;
-      input: EmailTriageReviewInput;
-    }) =>
-      apiClient.post<EmailTriageReviewResponse>(`/email/triage/messages/${messageId}/review`, input),
+    mutationFn: ({ messageId, input }: { messageId: string; input: EmailTriageReviewInput }) =>
+      apiClient.post<EmailTriageReviewResponse>(
+        `/email/triage/messages/${messageId}/review`,
+        input
+      ),
   });
 }
 
@@ -171,31 +168,29 @@ export function useEmailSubscriptionsQuery(limit = 50, offset = 0) {
   return useQuery({
     queryKey: queryKeys.email.subscriptions({ limit, offset }),
     queryFn: () =>
-      apiClient.get<EmailSubscriptionListResponse>(`/email/subscriptions?limit=${limit}&offset=${offset}`),
+      apiClient.get<EmailSubscriptionListResponse>(
+        `/email/subscriptions?limit=${limit}&offset=${offset}`
+      ),
   });
 }
 
 export function useApproveEmailSubscriptionMutation() {
   return useMutation({
-    mutationFn: ({
-      messageId,
-      input,
-    }: {
-      messageId: string;
-      input?: EmailCleanupDecisionInput;
-    }) => apiClient.post<{ rule_id: string; status: string }>(`/email/subscriptions/${messageId}/approve`, input ?? {}),
+    mutationFn: ({ messageId, input }: { messageId: string; input?: EmailCleanupDecisionInput }) =>
+      apiClient.post<{ rule_id: string; status: string }>(
+        `/email/subscriptions/${messageId}/approve`,
+        input ?? {}
+      ),
   });
 }
 
 export function useDismissEmailSubscriptionMutation() {
   return useMutation({
-    mutationFn: ({
-      messageId,
-      input,
-    }: {
-      messageId: string;
-      input?: EmailCleanupDecisionInput;
-    }) => apiClient.post<{ rule_id: string; status: string }>(`/email/subscriptions/${messageId}/dismiss`, input ?? {}),
+    mutationFn: ({ messageId, input }: { messageId: string; input?: EmailCleanupDecisionInput }) =>
+      apiClient.post<{ rule_id: string; status: string }>(
+        `/email/subscriptions/${messageId}/dismiss`,
+        input ?? {}
+      ),
   });
 }
 
@@ -203,7 +198,9 @@ export function useEmailActionLogsQuery(limit = 50, offset = 0) {
   return useQuery({
     queryKey: queryKeys.email.actionLogs({ limit, offset }),
     queryFn: () =>
-      apiClient.get<EmailActionLogListResponse>(`/email/actions/logs?limit=${limit}&offset=${offset}`),
+      apiClient.get<EmailActionLogListResponse>(
+        `/email/actions/logs?limit=${limit}&offset=${offset}`
+      ),
   });
 }
 
@@ -211,37 +208,22 @@ export function useEmailActionLogsQuery(limit = 50, offset = 0) {
 
 export function useExecuteEmailActionMutation() {
   return useMutation({
-    mutationFn: ({
-      messageId,
-      input,
-    }: {
-      messageId: string;
-      input: EmailActionInput;
-    }) =>
-      apiClient.post<EmailActionResponse>(
-        `/email/triage/messages/${messageId}/actions`,
-        input
-      ),
+    mutationFn: ({ messageId, input }: { messageId: string; input: EmailActionInput }) =>
+      apiClient.post<EmailActionResponse>(`/email/triage/messages/${messageId}/actions`, input),
   });
 }
 
 export function useUndoEmailActionMutation() {
   return useMutation({
     mutationFn: (messageId: string) =>
-      apiClient.post<EmailActionResponse>(
-        `/email/triage/messages/${messageId}/undo`,
-        {}
-      ),
+      apiClient.post<EmailActionResponse>(`/email/triage/messages/${messageId}/undo`, {}),
   });
 }
 
 export function useBulkEmailActionMutation() {
   return useMutation({
     mutationFn: (input: EmailBulkActionInput) =>
-      apiClient.post<EmailBulkActionResponse>(
-        "/email/triage/messages/bulk-action",
-        input
-      ),
+      apiClient.post<EmailBulkActionResponse>("/email/triage/messages/bulk-action", input),
   });
 }
 

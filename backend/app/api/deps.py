@@ -41,6 +41,7 @@ from app.services.story import StoryService
 from app.services.project import ProjectService
 from app.services.email import EmailService
 from app.services.scheduled_task import ScheduledTaskService
+from app.services.agent_task import AgentTaskService
 from app.services.integration_token import IntegrationTokenService
 
 
@@ -138,6 +139,14 @@ def get_scheduled_task_service(db: DBSession) -> ScheduledTaskService:
 ScheduledTaskSvc = Annotated[ScheduledTaskService, Depends(get_scheduled_task_service)]
 
 
+def get_agent_task_service(db: DBSession) -> AgentTaskService:
+    """Create AgentTaskService instance with database session."""
+    return AgentTaskService(db)
+
+
+AgentTaskSvc = Annotated[AgentTaskService, Depends(get_agent_task_service)]
+
+
 def get_integration_token_service(db: DBSession) -> IntegrationTokenService:
     """Create IntegrationTokenService instance with database session."""
     return IntegrationTokenService(db)
@@ -159,7 +168,7 @@ FinanceSvc = Annotated[FinanceService, Depends(get_finance_service)]
 # === Authentication Dependencies ===
 
 from app.core.exceptions import AuthenticationError, AuthorizationError
-from app.db.models.integration_token import IntegrationScope, IntegrationToken
+from app.db.models.integration_token import IntegrationProvider, IntegrationScope, IntegrationToken
 from app.db.models.user import User, UserRole
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl=f"{settings.API_V1_STR}/auth/login")
@@ -384,29 +393,53 @@ ValidAPIKey = Annotated[str, Depends(verify_api_key)]
 openclaw_token_header = APIKeyHeader(name="X-Integration-Token", auto_error=False)
 
 
-def require_openclaw_token_scope(required_scope: IntegrationScope):
-    """Create a dependency that validates an OpenClaw token for one scope."""
+def require_integration_token(
+    *,
+    provider: IntegrationProvider | None = None,
+    required_scope: IntegrationScope | None = None,
+):
+    """Create a dependency that validates an integration token."""
 
-    async def _verify_openclaw_token(
+    async def _verify_integration_token(
         token: Annotated[str | None, Depends(openclaw_token_header)],
         integration_token_service: IntegrationTokenSvc,
     ):
         if token is None:
             raise AuthenticationError(message="Integration token header missing")
-        return await integration_token_service.verify_openclaw_token(
+        return await integration_token_service.verify_token(
             token,
-            required_scope=required_scope.value,
+            provider=provider.value if provider is not None else None,
+            required_scope=required_scope.value if required_scope is not None else None,
         )
 
-    return _verify_openclaw_token
+    return _verify_integration_token
 
 
-verify_openclaw_token = require_openclaw_token_scope(IntegrationScope.JOBS_INGEST)
-verify_openclaw_analyze_token = require_openclaw_token_scope(IntegrationScope.JOBS_ANALYZE)
-verify_openclaw_prep_token = require_openclaw_token_scope(IntegrationScope.JOBS_PREP)
-verify_openclaw_apply_token = require_openclaw_token_scope(IntegrationScope.JOBS_APPLY)
+verify_integration_token = require_integration_token()
+verify_openclaw_token = require_integration_token(
+    provider=IntegrationProvider.OPENCLAW,
+    required_scope=IntegrationScope.JOBS_INGEST,
+)
+verify_openclaw_search_token = require_integration_token(
+    provider=IntegrationProvider.OPENCLAW,
+    required_scope=IntegrationScope.JOBS_SEARCH,
+)
+verify_openclaw_analyze_token = require_integration_token(
+    provider=IntegrationProvider.OPENCLAW,
+    required_scope=IntegrationScope.JOBS_ANALYZE,
+)
+verify_openclaw_prep_token = require_integration_token(
+    provider=IntegrationProvider.OPENCLAW,
+    required_scope=IntegrationScope.JOBS_PREP,
+)
+verify_openclaw_apply_token = require_integration_token(
+    provider=IntegrationProvider.OPENCLAW,
+    required_scope=IntegrationScope.JOBS_APPLY,
+)
 
+IntegrationTokenDep = Annotated[IntegrationToken, Depends(verify_integration_token)]
 OpenClawToken = Annotated[IntegrationToken, Depends(verify_openclaw_token)]
+OpenClawSearchToken = Annotated[IntegrationToken, Depends(verify_openclaw_search_token)]
 OpenClawAnalyzeToken = Annotated[IntegrationToken, Depends(verify_openclaw_analyze_token)]
 OpenClawPrepToken = Annotated[IntegrationToken, Depends(verify_openclaw_prep_token)]
 OpenClawApplyToken = Annotated[IntegrationToken, Depends(verify_openclaw_apply_token)]

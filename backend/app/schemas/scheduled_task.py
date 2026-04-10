@@ -7,7 +7,9 @@ from datetime import datetime
 from typing import Any
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+from app.db.models.scheduled_task import ScheduleKind
 
 # Valid event colors (matching Origin UI calendar)
 EventColor = str  # "sky", "amber", "violet", "rose", "emerald", "orange"
@@ -18,8 +20,21 @@ class ScheduledTaskBase(BaseModel):
 
     name: str = Field(..., min_length=1, max_length=255, description="Task display name")
     description: str | None = Field(None, description="Optional task description")
-    pipeline_name: str = Field(
-        ..., min_length=1, max_length=100, description="Name of the pipeline to execute"
+    schedule_kind: str = Field(
+        default=ScheduleKind.PIPELINE.value,
+        description="Kind of scheduled work (pipeline or agent_task)",
+    )
+    pipeline_name: str | None = Field(
+        None,
+        min_length=1,
+        max_length=100,
+        description="Name of the pipeline to execute for pipeline schedules",
+    )
+    agent_task_type: str | None = Field(
+        None,
+        min_length=1,
+        max_length=100,
+        description="External agent task type to claim for agent-task schedules",
     )
     cron_expression: str = Field(
         ...,
@@ -41,6 +56,23 @@ class ScheduledTaskBase(BaseModel):
         description="Color for calendar display (sky, amber, violet, rose, emerald, orange)",
     )
 
+    @model_validator(mode="after")
+    def validate_target(self):
+        """Ensure schedule kind points to exactly one target."""
+        if self.schedule_kind == ScheduleKind.PIPELINE.value:
+            if not self.pipeline_name:
+                raise ValueError("pipeline_name is required for pipeline schedules")
+            if self.agent_task_type is not None:
+                raise ValueError("agent_task_type must be null for pipeline schedules")
+        elif self.schedule_kind == ScheduleKind.AGENT_TASK.value:
+            if not self.agent_task_type:
+                raise ValueError("agent_task_type is required for agent task schedules")
+            if self.pipeline_name is not None:
+                raise ValueError("pipeline_name must be null for agent task schedules")
+        else:
+            raise ValueError(f"Unsupported schedule kind: {self.schedule_kind}")
+        return self
+
 
 class ScheduledTaskCreate(ScheduledTaskBase):
     """Schema for creating a scheduled task."""
@@ -53,7 +85,9 @@ class ScheduledTaskUpdate(BaseModel):
 
     name: str | None = Field(None, min_length=1, max_length=255)
     description: str | None = None
+    schedule_kind: str | None = Field(None, description="pipeline or agent_task")
     pipeline_name: str | None = Field(None, min_length=1, max_length=100)
+    agent_task_type: str | None = Field(None, min_length=1, max_length=100)
     cron_expression: str | None = Field(None, min_length=9, max_length=100)
     timezone: str | None = Field(None, max_length=50)
     enabled: bool | None = None
@@ -91,7 +125,10 @@ class CalendarOccurrence(BaseModel):
     task_id: UUID = Field(..., description="Source scheduled task ID")
     title: str = Field(..., description="Task name")
     description: str | None = Field(None, description="Task description")
-    pipeline_name: str = Field(..., description="Pipeline to execute")
+    event_kind: str = Field(default="scheduled_task", description="Event kind")
+    schedule_kind: str = Field(..., description="Schedule kind")
+    pipeline_name: str | None = Field(None, description="Pipeline to execute, if any")
+    agent_task_type: str | None = Field(None, description="Agent task type to claim, if any")
     start: datetime = Field(..., description="Occurrence start time")
     end: datetime = Field(..., description="Occurrence end time (start + 1 hour)")
     all_day: bool = Field(default=False, description="Whether it's an all-day event")
@@ -123,9 +160,12 @@ class CalendarRunEvent(BaseModel):
     """A single past pipeline run formatted as a calendar event."""
 
     id: str = Field(..., description="Event ID (run_{run_id})")
-    run_id: str = Field(..., description="Pipeline run UUID")
+    event_kind: str = Field(..., description="pipeline_run or agent_task")
+    run_id: str | None = Field(None, description="Pipeline run UUID")
+    agent_task_id: str | None = Field(None, description="Agent task UUID")
     title: str = Field(..., description="Display title (pipeline name + status)")
-    pipeline_name: str = Field(..., description="Pipeline name")
+    pipeline_name: str | None = Field(None, description="Pipeline name")
+    agent_task_type: str | None = Field(None, description="Agent task type")
     start: datetime = Field(..., description="Run start time")
     end: datetime = Field(..., description="Run end time (or start + estimated duration)")
     all_day: bool = Field(default=False)

@@ -1,8 +1,13 @@
 import { formatDateTime } from "@/lib/formatters";
 
-export type OpenClawScopeValue = "jobs:ingest" | "jobs:analyze" | "jobs:prep" | "jobs:apply";
+export type OpenClawScopeValue =
+  | "jobs:search"
+  | "jobs:ingest"
+  | "jobs:analyze"
+  | "jobs:prep"
+  | "jobs:apply";
 
-export type OpenClawExampleValue = "ingest" | "analyze" | "prep" | "apply";
+export type OpenClawExampleValue = "claim" | "ingest" | "analyze" | "prep" | "apply";
 
 export interface OpenClawScopeOption {
   value: OpenClawScopeValue;
@@ -29,6 +34,12 @@ export interface OpenClawExampleOption {
 
 export const OPENCLAW_SCOPE_OPTIONS: OpenClawScopeOption[] = [
   {
+    value: "jobs:search",
+    label: "jobs:search",
+    description: "Claim scheduled jobs.search work from the generic agent task queue.",
+    route: "/api/v1/integrations/agents/tasks/claim",
+  },
+  {
     value: "jobs:ingest",
     label: "jobs:ingest",
     description: "Create new jobs from OpenClaw discovery.",
@@ -37,8 +48,8 @@ export const OPENCLAW_SCOPE_OPTIONS: OpenClawScopeOption[] = [
   {
     value: "jobs:analyze",
     label: "jobs:analyze",
-    description: "Mark jobs analyzed and persist application requirements.",
-    route: "/api/v1/integrations/openclaw/jobs/:job_id/analyze",
+    description: "Claim scheduled jobs.analyze work or persist direct job analysis updates.",
+    route: "/api/v1/integrations/agents/tasks/claim",
   },
   {
     value: "jobs:prep",
@@ -58,25 +69,39 @@ export const OPENCLAW_DEFAULT_SCOPES = OPENCLAW_SCOPE_OPTIONS.map((scope) => sco
 
 const OPENCLAW_EXAMPLE_DEFINITIONS: OpenClawExampleDefinition[] = [
   {
+    value: "claim",
+    label: "Claim scheduled work",
+    route: "/api/v1/integrations/agents/tasks/claim",
+    description: "Claim due jobs.search or jobs.analyze tasks configured in /schedules.",
+    buildExample: (token) => `curl --fail-with-body --silent --show-error \\
+  -X POST "$APP_API_BASE_URL/api/v1/integrations/agents/tasks/claim" \\
+  -H "Content-Type: application/json" \\
+  -H "X-Integration-Token: ${token}" \\
+  --data '{
+    "areas": ["jobs"],
+    "limit": 1
+  }'`,
+  },
+  {
     value: "ingest",
     label: "Ingest jobs",
     route: "/api/v1/integrations/openclaw/jobs/ingest",
     description: "Create new jobs from OpenClaw discovery.",
     buildExample: (token) => `curl --fail-with-body --silent --show-error \\
-  -X POST \"$APP_API_BASE_URL/api/v1/integrations/openclaw/jobs/ingest\" \\
-  -H \"Content-Type: application/json\" \\
-  -H \"X-Integration-Token: ${token}\" \\
+  -X POST "$APP_API_BASE_URL/api/v1/integrations/openclaw/jobs/ingest" \\
+  -H "Content-Type: application/json" \\
+  -H "X-Integration-Token: ${token}" \\
   --data '{
-    \"jobs\": [
+    "jobs": [
       {
-        \"title\": \"Backend Engineer\",
-        \"company\": \"Example Co\",
-        \"job_url\": \"https://jobs.example.com/backend-engineer\",
-        \"location\": \"Remote\",
-        \"source\": \"linkedin\"
+        "title": "Backend Engineer",
+        "company": "Example Co",
+        "job_url": "https://jobs.example.com/backend-engineer",
+        "location": "Remote",
+        "source": "linkedin"
       }
     ],
-    \"search_terms\": \"backend engineer remote\"
+    "search_terms": "backend engineer remote"
   }'`,
   },
   {
@@ -85,14 +110,14 @@ const OPENCLAW_EXAMPLE_DEFINITIONS: OpenClawExampleDefinition[] = [
     route: "/api/v1/integrations/openclaw/jobs/<job-id>/analyze",
     description: "Persist application requirements for an existing job.",
     buildExample: (token) => `curl --fail-with-body --silent --show-error \\
-  -X POST \"$APP_API_BASE_URL/api/v1/integrations/openclaw/jobs/<job-id>/analyze\" \\
-  -H \"Content-Type: application/json\" \\
-  -H \"X-Integration-Token: ${token}\" \\
+  -X POST "$APP_API_BASE_URL/api/v1/integrations/openclaw/jobs/<job-id>/analyze" \\
+  -H "Content-Type: application/json" \\
+  -H "X-Integration-Token: ${token}" \\
   --data '{
-    \"application_type\": \"ats\",
-    \"application_url\": \"https://boards.example.com/apply/123\",
-    \"requires_cover_letter\": true,
-    \"screening_questions\": [{\"label\": \"Why this company?\"}]
+    "application_type": "ats",
+    "application_url": "https://boards.example.com/apply/123",
+    "requires_cover_letter": true,
+    "screening_questions": [{"label": "Why this company?"}]
   }'`,
   },
   {
@@ -101,10 +126,10 @@ const OPENCLAW_EXAMPLE_DEFINITIONS: OpenClawExampleDefinition[] = [
     route: "/api/v1/integrations/openclaw/jobs/prep-batch",
     description: "Trigger the internal analyzed-job prep batch.",
     buildExample: (token) => `curl --fail-with-body --silent --show-error \\
-  -X POST \"$APP_API_BASE_URL/api/v1/integrations/openclaw/jobs/prep-batch\" \\
-  -H \"Content-Type: application/json\" \\
-  -H \"X-Integration-Token: ${token}\" \\
-  --data '{\"max_jobs\": 10, \"tone\": \"professional\"}'`,
+  -X POST "$APP_API_BASE_URL/api/v1/integrations/openclaw/jobs/prep-batch" \\
+  -H "Content-Type: application/json" \\
+  -H "X-Integration-Token: ${token}" \\
+  --data '{"max_jobs": 10, "tone": "professional"}'`,
   },
   {
     value: "apply",
@@ -112,13 +137,13 @@ const OPENCLAW_EXAMPLE_DEFINITIONS: OpenClawExampleDefinition[] = [
     route: "/api/v1/integrations/openclaw/jobs/<job-id>/apply-success",
     description: "Mark a reviewed job as successfully applied.",
     buildExample: (token) => `curl --fail-with-body --silent --show-error \\
-  -X POST \"$APP_API_BASE_URL/api/v1/integrations/openclaw/jobs/<job-id>/apply-success\" \\
-  -H \"Content-Type: application/json\" \\
-  -H \"X-Integration-Token: ${token}\" \\
+  -X POST "$APP_API_BASE_URL/api/v1/integrations/openclaw/jobs/<job-id>/apply-success" \\
+  -H "Content-Type: application/json" \\
+  -H "X-Integration-Token: ${token}" \\
   --data '{
-    \"application_method\": \"openclaw\",
-    \"confirmation_code\": \"ABC-123\",
-    \"notes\": \"Application submitted successfully.\"
+    "application_method": "openclaw",
+    "confirmation_code": "ABC-123",
+    "notes": "Application submitted successfully."
   }'`,
   },
 ];
@@ -134,9 +159,11 @@ export function getOpenClawExampleOptions(token: string): OpenClawExampleOption[
 }
 
 export function getOpenClawRoutesForScopes(scopes: string[]): string[] {
-  return OPENCLAW_SCOPE_OPTIONS.flatMap((scope) =>
-    scopes.includes(scope.value) ? [scope.route] : []
-  );
+  return [
+    ...new Set(
+      OPENCLAW_SCOPE_OPTIONS.flatMap((scope) => (scopes.includes(scope.value) ? [scope.route] : []))
+    ),
+  ];
 }
 
 export function formatOpenClawDate(value: string | null): string {

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { addMonths, endOfMonth, startOfMonth } from "date-fns";
 import { usePipelines, useSchedules } from "@/hooks";
+import { useAgentTaskTypesQuery } from "@/hooks/queries/agent-tasks";
 import { useConfirmDialog } from "@/components/shared/feedback";
 import { ROUTES } from "@/lib/constants";
 import type {
@@ -16,6 +17,21 @@ import type {
 import type { CalendarEvent, EventColor } from "./event-calendar";
 import { EVENT_COLORS } from "./schedule-utils";
 import { toast } from "sonner";
+
+function createEmptyScheduleForm(): ScheduledTaskCreate {
+  return {
+    name: "",
+    description: "",
+    schedule_kind: "pipeline",
+    pipeline_name: "",
+    agent_task_type: null,
+    cron_expression: "0 9 * * 1",
+    timezone: "America/Los_Angeles",
+    enabled: true,
+    input_params: null,
+    color: EVENT_COLORS[0],
+  };
+}
 
 export function useSchedulesScreen() {
   const confirmDialog = useConfirmDialog();
@@ -33,6 +49,7 @@ export function useSchedulesScreen() {
     toggleSchedule,
   } = useSchedules();
   const { pipelines, fetchPipelines } = usePipelines();
+  const agentTaskTypesQuery = useAgentTaskTypesQuery();
 
   const [currentDate, setCurrentDate] = useState(new Date());
   const [recurringOccurrences, setRecurringOccurrences] = useState<CalendarOccurrence[]>([]);
@@ -40,15 +57,7 @@ export function useSchedulesScreen() {
   const [systemTasks, setSystemTasks] = useState<SystemTask[]>([]);
   const [isDialogOpen, setIsDialogOpen] = useState(false);
   const [editingTask, setEditingTask] = useState<ScheduledTask | null>(null);
-  const [formData, setFormData] = useState<ScheduledTaskCreate>({
-    name: "",
-    description: "",
-    pipeline_name: "",
-    cron_expression: "0 9 * * 1",
-    timezone: "America/Los_Angeles",
-    enabled: true,
-    color: EVENT_COLORS[0],
-  });
+  const [formData, setFormData] = useState<ScheduledTaskCreate>(createEmptyScheduleForm);
 
   useEffect(() => {
     void fetchSchedules();
@@ -143,15 +152,7 @@ export function useSchedulesScreen() {
 
   const openNewScheduleDialog = useCallback(() => {
     setEditingTask(null);
-    setFormData({
-      name: "",
-      description: "",
-      pipeline_name: "",
-      cron_expression: "0 9 * * 1",
-      timezone: "America/Los_Angeles",
-      enabled: true,
-      color: EVENT_COLORS[0],
-    });
+    setFormData(createEmptyScheduleForm());
     setIsDialogOpen(true);
   }, []);
 
@@ -171,7 +172,7 @@ export function useSchedulesScreen() {
         return;
       }
 
-      if (event.id.startsWith("run_")) {
+      if (event.id.startsWith("run_") || event.id.startsWith("agent_task_")) {
         return;
       }
 
@@ -189,10 +190,13 @@ export function useSchedulesScreen() {
       setFormData({
         name: task.name,
         description: task.description || "",
+        schedule_kind: task.schedule_kind,
         pipeline_name: task.pipeline_name,
+        agent_task_type: task.agent_task_type,
         cron_expression: task.cron_expression,
         timezone: task.timezone,
         enabled: task.enabled,
+        input_params: task.input_params,
         color: task.color || EVENT_COLORS[0],
       });
       setIsDialogOpen(true);
@@ -232,14 +236,42 @@ export function useSchedulesScreen() {
   );
 
   const handleSubmit = useCallback(async () => {
-    if (!formData.name || !formData.pipeline_name || !formData.cron_expression) {
+    const searchTerms =
+      typeof formData.input_params?.search_terms === "string"
+        ? formData.input_params.search_terms.trim()
+        : "";
+
+    if (!formData.name || !formData.cron_expression) {
       toast.error("Please fill in all required fields");
       return;
     }
 
+    if ((formData.schedule_kind ?? "pipeline") === "pipeline" && !formData.pipeline_name) {
+      toast.error("Select a pipeline");
+      return;
+    }
+
+    if (formData.schedule_kind === "agent_task") {
+      if (!formData.agent_task_type) {
+        toast.error("Select an agent task");
+        return;
+      }
+
+      if (formData.agent_task_type === "jobs.search" && !searchTerms) {
+        toast.error("Enter search terms for jobs.search");
+        return;
+      }
+    }
+
+    const payload: ScheduledTaskCreate = {
+      ...formData,
+      schedule_kind: formData.schedule_kind ?? "pipeline",
+      input_params: formData.input_params ?? null,
+    };
+
     const result = editingTask
-      ? await updateSchedule(editingTask.id, formData)
-      : await createSchedule(formData);
+      ? await updateSchedule(editingTask.id, payload)
+      : await createSchedule(payload);
 
     if (!result) {
       return;
@@ -295,10 +327,13 @@ export function useSchedulesScreen() {
     setFormData({
       name: task.name,
       description: task.description || "",
+      schedule_kind: task.schedule_kind,
       pipeline_name: task.pipeline_name,
+      agent_task_type: task.agent_task_type,
       cron_expression: task.cron_expression,
       timezone: task.timezone,
       enabled: task.enabled,
+      input_params: task.input_params,
       color: task.color || EVENT_COLORS[0],
     });
     setIsDialogOpen(true);
@@ -309,8 +344,11 @@ export function useSchedulesScreen() {
     calendarEvents,
     systemTasks,
     pipelines,
-    isLoading,
-    error,
+    agentTaskTypes: agentTaskTypesQuery.data?.task_types ?? [],
+    isLoading: isLoading || agentTaskTypesQuery.isLoading || agentTaskTypesQuery.isFetching,
+    error:
+      error ??
+      (agentTaskTypesQuery.error instanceof Error ? agentTaskTypesQuery.error.message : null),
     isDialogOpen,
     editingTask,
     formData,

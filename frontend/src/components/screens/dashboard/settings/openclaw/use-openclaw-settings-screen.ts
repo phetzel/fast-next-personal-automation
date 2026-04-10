@@ -22,7 +22,7 @@ export function useOpenClawSettingsScreen() {
   const [name, setName] = useState("OpenClaw Prod");
   const [expiresAt, setExpiresAt] = useState("");
   const [selectedScopes, setSelectedScopes] = useState<string[]>(OPENCLAW_DEFAULT_SCOPES);
-  const [selectedExample, setSelectedExample] = useState<OpenClawExampleValue>("ingest");
+  const [selectedExample, setSelectedExample] = useState<OpenClawExampleValue>("claim");
   const [createdToken, setCreatedToken] = useState<OpenClawTokenCreateResponse | null>(null);
 
   const createMutation = useMutation({

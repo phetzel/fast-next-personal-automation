@@ -133,7 +133,7 @@ export function useEmailSettingsScreen() {
           ? configQuery.error.message
           : senderRulesQuery.error instanceof Error
             ? senderRulesQuery.error.message
-          : null),
+            : null),
     success,
     formatDate: (value: string | null) => (value ? formatDateTime(value) : "Never"),
     onConnect: async () => {

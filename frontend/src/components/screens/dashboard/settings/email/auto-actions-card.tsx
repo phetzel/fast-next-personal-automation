@@ -70,10 +70,7 @@ function SourceAutoActions({ source }: { source: EmailSource }) {
       {enabled && (
         <div className="space-y-2">
           <Label className="text-sm">Confidence threshold</Label>
-          <Select
-            value={String(threshold)}
-            onValueChange={(value) => setThreshold(Number(value))}
-          >
+          <Select value={String(threshold)} onValueChange={(value) => setThreshold(Number(value))}>
             <SelectTrigger className="w-full sm:w-64">
               <SelectValue />
             </SelectTrigger>

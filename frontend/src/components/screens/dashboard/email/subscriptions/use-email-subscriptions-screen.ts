@@ -34,7 +34,9 @@ export function useEmailSubscriptionsScreen() {
         await queryClient.invalidateQueries({ queryKey: queryKeys.email.all });
         toast.success("Sender marked as keep");
       } catch (error) {
-        toast.error(error instanceof Error ? error.message : "Failed to dismiss cleanup suggestion");
+        toast.error(
+          error instanceof Error ? error.message : "Failed to dismiss cleanup suggestion"
+        );
       }
     },
   };

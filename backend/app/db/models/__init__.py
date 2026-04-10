@@ -17,8 +17,13 @@ from app.db.models.email_action_log import EmailActionLog
 from app.db.models.email_sync import EmailSync
 from app.db.models.email_destination import EmailDestination
 from app.db.models.email_message_destination import EmailMessageDestination
-from app.db.models.scheduled_task import ScheduledTask
-from app.db.models.integration_token import IntegrationToken, IntegrationScope
+from app.db.models.scheduled_task import ScheduledTask, ScheduleKind
+from app.db.models.agent_task import AgentTask, AgentTaskStatus
+from app.db.models.integration_token import (
+    IntegrationProvider,
+    IntegrationToken,
+    IntegrationScope,
+)
 from app.db.models.finance import (
     FinancialAccount,
     Transaction,
@@ -55,7 +60,11 @@ __all__ = [
     "EmailDestination",
     "EmailMessageDestination",
     "ScheduledTask",
+    "ScheduleKind",
+    "AgentTask",
+    "AgentTaskStatus",
     "IntegrationToken",
+    "IntegrationProvider",
     "IntegrationScope",
     "FinancialAccount",
     "Transaction",

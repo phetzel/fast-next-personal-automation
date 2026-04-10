@@ -53,6 +53,9 @@ async def lifespan(app: FastAPI) -> AsyncGenerator[LifespanState, None]:
     from app.pipelines.actions import discover_pipelines
 
     discover_pipelines()
+    from app.agent_tasks import discover_agent_tasks
+
+    discover_agent_tasks()
 
     yield {"redis": redis_client}
 

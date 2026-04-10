@@ -241,14 +241,20 @@ All integration endpoints are prefixed with `/integrations/openclaw`.
 | POST   | `/integrations/openclaw/jobs/{job_id}/analyze`       | Persist application-page analysis for an existing job |
 | POST   | `/integrations/openclaw/jobs/prep-batch`             | Trigger the analyzed-job prep batch pipeline          |
 | POST   | `/integrations/openclaw/jobs/{job_id}/apply-success` | Mark a pre-applied job as applied                     |
+| GET    | `/integrations/agents/task-types`                    | List claimable external task definitions              |
+| POST   | `/integrations/agents/tasks/claim`                   | Claim due external agent work                         |
+| POST   | `/integrations/agents/tasks/{task_id}/heartbeat`     | Extend a claimed task lease                           |
+| POST   | `/integrations/agents/tasks/{task_id}/complete`      | Submit typed task results                             |
+| POST   | `/integrations/agents/tasks/{task_id}/fail`          | Mark claimed task failed                              |
 
 Authentication model:
 
 - Token management (`/tokens`) uses standard user JWT auth (`Authorization: Bearer ...`).
 - Machine routes use integration token auth (`X-Integration-Token: oct_...`).
 - Each integration token is owned by one user, and ingested jobs are written for that user.
-- Supported scopes are `jobs:ingest`, `jobs:analyze`, `jobs:prep`, and `jobs:apply`.
+- Supported scopes are `jobs:search`, `jobs:ingest`, `jobs:analyze`, `jobs:prep`, and `jobs:apply`.
 - The web app exposes token management at `/settings/openclaw`.
+- Recurring external cadence is configured in `/schedules`.
 
 `/jobs/ingest` reuses the internal job ingestion service for:
 

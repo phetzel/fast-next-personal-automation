@@ -16,6 +16,7 @@ from fastapi import APIRouter, Query
 from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DBSession, ScheduledTaskSvc
+from app.db.models.agent_task import AgentTask, AgentTaskStatus
 from app.db.models.pipeline_run import PipelineRun, PipelineRunStatus
 from app.db.models.scheduled_task import ScheduledTask
 from app.schemas.scheduled_task import (
@@ -41,6 +42,7 @@ async def list_scheduled_tasks(
     schedule_service: ScheduledTaskSvc,
     enabled_only: bool = Query(False, description="Only return enabled tasks"),
     pipeline_name: str | None = Query(None, description="Filter by pipeline name"),
+    schedule_kind: str | None = Query(None, description="Filter by schedule kind"),
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(50, ge=1, le=100, description="Items per page"),
 ) -> ScheduledTaskListResponse:
@@ -53,6 +55,7 @@ async def list_scheduled_tasks(
         current_user.id,
         enabled_only=enabled_only,
         pipeline_name=pipeline_name,
+        schedule_kind=schedule_kind,
         page=page,
         page_size=page_size,
     )
@@ -123,6 +126,17 @@ async def get_runs_calendar(
         .limit(500)
     )
     runs = result.scalars().all()
+    agent_result = await db.execute(
+        select(AgentTask)
+        .where(
+            AgentTask.user_id == current_user.id,
+            AgentTask.created_at >= start_date,
+            AgentTask.created_at <= end_date,
+        )
+        .order_by(AgentTask.created_at.desc())
+        .limit(500)
+    )
+    agent_tasks = agent_result.scalars().all()
 
     # Build a map of scheduled_task_id → color for quick lookup
     task_color_map: dict[str, str | None] = {}
@@ -131,6 +145,7 @@ async def get_runs_calendar(
         for run in runs
         if run.run_metadata and run.run_metadata.get("scheduled_task_id")
     }
+    raw_task_ids.update(str(task.schedule_id) for task in agent_tasks)
     valid_task_ids: set[UUID] = set()
     for tid in raw_task_ids:
         try:
@@ -189,9 +204,12 @@ async def get_runs_calendar(
         events.append(
             CalendarRunEvent(
                 id=f"run_{run.id}",
+                event_kind="pipeline_run",
                 run_id=str(run.id),
+                agent_task_id=None,
                 title=title,
                 pipeline_name=run.pipeline_name,
+                agent_task_type=None,
                 start=start,
                 end=end,
                 all_day=False,
@@ -203,6 +221,47 @@ async def get_runs_calendar(
             )
         )
 
+    agent_status_color_map = {
+        AgentTaskStatus.COMPLETED.value: "emerald",
+        AgentTaskStatus.FAILED.value: "rose",
+        AgentTaskStatus.CLAIMED.value: "sky",
+        AgentTaskStatus.RETRYABLE.value: "amber",
+    }
+    agent_status_suffix = {
+        AgentTaskStatus.COMPLETED.value: "✓",
+        AgentTaskStatus.FAILED.value: "✗",
+        AgentTaskStatus.CLAIMED.value: "…",
+        AgentTaskStatus.RETRYABLE.value: "↺",
+    }
+
+    for task in agent_tasks:
+        color = task_color_map.get(str(task.schedule_id)) or agent_status_color_map.get(task.status)
+        start = task.created_at
+        end = task.completed_at or (start + timedelta(minutes=5))
+        suffix = agent_status_suffix.get(task.status, "")
+        title = f"{task.task_type} {suffix}".strip()
+
+        events.append(
+            CalendarRunEvent(
+                id=f"agent_task_{task.id}",
+                event_kind="agent_task",
+                run_id=None,
+                agent_task_id=str(task.id),
+                title=title,
+                pipeline_name=None,
+                agent_task_type=task.task_type,
+                start=start,
+                end=end,
+                all_day=False,
+                color=color,
+                status=task.status,
+                trigger_type="agent_task",
+                scheduled_task_id=str(task.schedule_id),
+                duration_ms=None,
+            )
+        )
+
+    events.sort(key=lambda event: event.start, reverse=True)
     return CalendarRunsResponse(events=events, start_date=start_date, end_date=end_date)
 
 
@@ -265,7 +324,9 @@ async def create_scheduled_task(
         f"Creating scheduled task '{task_data.name}' for user {current_user.id}",
         extra={
             "user_id": str(current_user.id),
+            "schedule_kind": task_data.schedule_kind,
             "pipeline_name": task_data.pipeline_name,
+            "agent_task_type": task_data.agent_task_type,
             "cron_expression": task_data.cron_expression,
         },
     )

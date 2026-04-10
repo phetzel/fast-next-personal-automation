@@ -2,12 +2,20 @@
 
 import uuid
 from datetime import datetime
+from enum import StrEnum
 
-from sqlalchemy import Boolean, DateTime, ForeignKey, String, Text
+from sqlalchemy import Boolean, CheckConstraint, DateTime, ForeignKey, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.db.base import Base, TimestampMixin
+
+
+class ScheduleKind(StrEnum):
+    """Kind of scheduled work."""
+
+    PIPELINE = "pipeline"
+    AGENT_TASK = "agent_task"
 
 
 class ScheduledTask(Base, TimestampMixin):
@@ -18,6 +26,13 @@ class ScheduledTask(Base, TimestampMixin):
     """
 
     __tablename__ = "scheduled_tasks"
+    __table_args__ = (
+        CheckConstraint(
+            "(schedule_kind = 'pipeline' AND pipeline_name IS NOT NULL AND agent_task_type IS NULL) "
+            "OR (schedule_kind = 'agent_task' AND pipeline_name IS NULL AND agent_task_type IS NOT NULL)",
+            name="scheduled_tasks_kind_target_check",
+        ),
+    )
 
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True, default=uuid.uuid4)
 
@@ -25,8 +40,15 @@ class ScheduledTask(Base, TimestampMixin):
     name: Mapped[str] = mapped_column(String(255), nullable=False)
     description: Mapped[str | None] = mapped_column(Text, nullable=True)
 
-    # Pipeline to execute
-    pipeline_name: Mapped[str] = mapped_column(String(100), nullable=False, index=True)
+    # Target to execute
+    schedule_kind: Mapped[str] = mapped_column(
+        String(20),
+        nullable=False,
+        default=ScheduleKind.PIPELINE.value,
+        index=True,
+    )
+    pipeline_name: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
+    agent_task_type: Mapped[str | None] = mapped_column(String(100), nullable=True, index=True)
 
     # Cron expression (e.g., "0 9 * * 1" for every Monday at 9am)
     cron_expression: Mapped[str] = mapped_column(String(100), nullable=False)
@@ -58,4 +80,8 @@ class ScheduledTask(Base, TimestampMixin):
     )
 
     def __repr__(self) -> str:
-        return f"<ScheduledTask {self.id} name={self.name} pipeline={self.pipeline_name} cron={self.cron_expression}>"
+        target = self.pipeline_name or self.agent_task_type
+        return (
+            f"<ScheduledTask {self.id} name={self.name} kind={self.schedule_kind} "
+            f"target={target} cron={self.cron_expression}>"
+        )

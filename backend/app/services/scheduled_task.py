@@ -6,10 +6,12 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from croniter import croniter
+from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
+from app.agent_tasks import get_agent_task
 from app.core.exceptions import NotFoundError, ValidationError
-from app.db.models.scheduled_task import ScheduledTask
+from app.db.models.scheduled_task import ScheduledTask, ScheduleKind
 from app.pipelines.registry import get_pipeline_info
 from app.repositories import scheduled_task_repo
 from app.repositories.scheduled_task import ScheduledTaskRepository
@@ -48,6 +50,25 @@ def _validate_cron_expression(cron_expression: str) -> None:
         raise ValidationError(
             message=f"Invalid cron expression: {cron_expression}",
             details={"cron_expression": cron_expression, "error": str(exc)},
+        ) from exc
+
+
+def _validate_agent_task_schedule_input(
+    *,
+    agent_task_type: str,
+    definition,
+    input_params: dict[str, Any] | None,
+) -> None:
+    """Validate agent-task schedule input and normalize schema errors."""
+    try:
+        definition.parse_schedule_input(input_params)
+    except PydanticValidationError as exc:
+        raise ValidationError(
+            message=f"Invalid input_params for agent task type: {agent_task_type}",
+            details={
+                "agent_task_type": agent_task_type,
+                "errors": exc.errors(include_url=False),
+            },
         ) from exc
 
 
@@ -112,6 +133,52 @@ class ScheduledTaskService(BaseService[ScheduledTask, ScheduledTaskRepository]):
     def __init__(self, db: AsyncSession):
         super().__init__(db, scheduled_task_repo._repository)
 
+    @staticmethod
+    def _validate_schedule_target(
+        *,
+        schedule_kind: str,
+        pipeline_name: str | None,
+        agent_task_type: str | None,
+        input_params: dict[str, Any] | None,
+    ) -> None:
+        if schedule_kind == ScheduleKind.PIPELINE.value:
+            if not pipeline_name:
+                raise ValidationError(message="pipeline_name is required for pipeline schedules")
+            if agent_task_type is not None:
+                raise ValidationError(message="agent_task_type must be null for pipeline schedules")
+            pipeline_info = get_pipeline_info(pipeline_name)
+            if not pipeline_info:
+                raise ValidationError(
+                    message=f"Pipeline not found: {pipeline_name}",
+                    details={"pipeline_name": pipeline_name},
+                )
+            return
+
+        if schedule_kind == ScheduleKind.AGENT_TASK.value:
+            if not agent_task_type:
+                raise ValidationError(
+                    message="agent_task_type is required for agent task schedules"
+                )
+            if pipeline_name is not None:
+                raise ValidationError(message="pipeline_name must be null for agent task schedules")
+            definition = get_agent_task(agent_task_type)
+            if definition is None:
+                raise ValidationError(
+                    message=f"Agent task type not found: {agent_task_type}",
+                    details={"agent_task_type": agent_task_type},
+                )
+            _validate_agent_task_schedule_input(
+                agent_task_type=agent_task_type,
+                definition=definition,
+                input_params=input_params,
+            )
+            return
+
+        raise ValidationError(
+            message=f"Unsupported schedule kind: {schedule_kind}",
+            details={"schedule_kind": schedule_kind},
+        )
+
     async def get_task(self, task_id: UUID, user_id: UUID) -> ScheduledTask:
         """Get a scheduled task ensuring ownership."""
         task = await self.repo.get_by_id_and_user(self.db, task_id, user_id)
@@ -128,6 +195,7 @@ class ScheduledTaskService(BaseService[ScheduledTask, ScheduledTaskRepository]):
         *,
         enabled_only: bool = False,
         pipeline_name: str | None = None,
+        schedule_kind: str | None = None,
         page: int = 1,
         page_size: int = 50,
     ) -> tuple[list[ScheduledTask], int]:
@@ -138,6 +206,7 @@ class ScheduledTaskService(BaseService[ScheduledTask, ScheduledTaskRepository]):
             user_id,
             enabled_only=enabled_only,
             pipeline_name=pipeline_name,
+            schedule_kind=schedule_kind,
             skip=skip,
             limit=page_size,
         )
@@ -146,13 +215,12 @@ class ScheduledTaskService(BaseService[ScheduledTask, ScheduledTaskRepository]):
         """Create a new scheduled task."""
         _validate_cron_expression(task_data.cron_expression)
         _resolve_timezone(task_data.timezone)
-
-        pipeline_info = get_pipeline_info(task_data.pipeline_name)
-        if not pipeline_info:
-            raise ValidationError(
-                message=f"Pipeline not found: {task_data.pipeline_name}",
-                details={"pipeline_name": task_data.pipeline_name},
-            )
+        self._validate_schedule_target(
+            schedule_kind=task_data.schedule_kind,
+            pipeline_name=task_data.pipeline_name,
+            agent_task_type=task_data.agent_task_type,
+            input_params=task_data.input_params,
+        )
 
         next_run_at: datetime | None = None
         if task_data.enabled:
@@ -165,7 +233,9 @@ class ScheduledTaskService(BaseService[ScheduledTask, ScheduledTaskRepository]):
             self.db,
             name=task_data.name,
             description=task_data.description,
+            schedule_kind=task_data.schedule_kind,
             pipeline_name=task_data.pipeline_name,
+            agent_task_type=task_data.agent_task_type,
             cron_expression=task_data.cron_expression,
             timezone=task_data.timezone,
             enabled=task_data.enabled,
@@ -194,20 +264,6 @@ class ScheduledTaskService(BaseService[ScheduledTask, ScheduledTaskRepository]):
                 )
             _validate_cron_expression(cron_expression)
 
-        if "pipeline_name" in update_data:
-            pipeline_name = update_data["pipeline_name"]
-            if pipeline_name is None:
-                raise ValidationError(
-                    message="pipeline_name cannot be null",
-                    details={"pipeline_name": pipeline_name},
-                )
-            pipeline_info = get_pipeline_info(pipeline_name)
-            if not pipeline_info:
-                raise ValidationError(
-                    message=f"Pipeline not found: {pipeline_name}",
-                    details={"pipeline_name": pipeline_name},
-                )
-
         if "timezone" in update_data:
             timezone = update_data["timezone"]
             if timezone is None:
@@ -222,6 +278,18 @@ class ScheduledTaskService(BaseService[ScheduledTask, ScheduledTaskRepository]):
                 message="enabled cannot be null",
                 details={"enabled": update_data["enabled"]},
             )
+
+        target_schedule_kind = update_data.get("schedule_kind", task.schedule_kind)
+        target_pipeline_name = update_data.get("pipeline_name", task.pipeline_name)
+        target_agent_task_type = update_data.get("agent_task_type", task.agent_task_type)
+        target_input_params = update_data.get("input_params", task.input_params)
+
+        self._validate_schedule_target(
+            schedule_kind=target_schedule_kind,
+            pipeline_name=target_pipeline_name,
+            agent_task_type=target_agent_task_type,
+            input_params=target_input_params,
+        )
 
         target_enabled = update_data.get("enabled", task.enabled)
         cron_changed = "cron_expression" in update_data
@@ -315,7 +383,10 @@ class ScheduledTaskService(BaseService[ScheduledTask, ScheduledTaskRepository]):
                         task_id=task.id,
                         title=task.name,
                         description=task.description,
+                        event_kind="scheduled_task",
+                        schedule_kind=task.schedule_kind,
                         pipeline_name=task.pipeline_name,
+                        agent_task_type=task.agent_task_type,
                         start=occurrence_time,
                         end=occurrence_time + timedelta(hours=1),
                         all_day=False,

@@ -41,7 +41,8 @@ export function OpenClawTokenFormCard({
       <CardHeader>
         <CardTitle>Create Token</CardTitle>
         <CardDescription>
-          Select only the scopes OpenClaw needs. Leave expiry empty for a non-expiring token.
+          Select only the scopes OpenClaw needs. Use scheduled agent tasks from `/schedules`, and
+          leave expiry empty for a non-expiring token.
         </CardDescription>
       </CardHeader>
       <CardContent>

@@ -1,6 +1,14 @@
 import { describeCron } from "@/components/screens/dashboard/schedules/schedule-utils";
 import { formatDateTime } from "@/lib/formatters";
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui";
+import {
+  Badge,
+  Button,
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui";
 import type { ScheduledTask } from "@/types";
 import { Calendar, Clock, Edit2, PauseCircle, PlayCircle, Plus, Trash2 } from "lucide-react";
 
@@ -26,10 +34,10 @@ export function ScheduledTaskList({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Clock className="h-5 w-5" />
-          Scheduled Tasks
+          Scheduled Work
         </CardTitle>
         <CardDescription>
-          {schedules.length} scheduled task{schedules.length !== 1 ? "s" : ""}
+          {schedules.length} configured schedule{schedules.length !== 1 ? "s" : ""}
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -65,6 +73,9 @@ export function ScheduledTaskList({
                   <div>
                     <div className="flex items-center gap-2">
                       <span className="font-medium">{task.name}</span>
+                      <Badge variant="outline">
+                        {task.schedule_kind === "agent_task" ? "Agent Task" : "Pipeline"}
+                      </Badge>
                       <span
                         className={
                           task.enabled
@@ -78,7 +89,9 @@ export function ScheduledTaskList({
                     <div className="text-muted-foreground mt-1 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
                       <span>{describeCron(task.cron_expression) ?? task.cron_expression}</span>
                       <span>|</span>
-                      <span>{task.pipeline_name}</span>
+                      <span>
+                        {task.pipeline_name ?? task.agent_task_type ?? "Unconfigured target"}
+                      </span>
                       {task.next_run_at && (
                         <>
                           <span>|</span>

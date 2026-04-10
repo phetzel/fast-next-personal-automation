@@ -19,7 +19,7 @@ export default function SchedulesPage() {
     <div className="space-y-6">
       <PageHeader
         title="Schedules"
-        description="Schedule pipelines to run automatically on a recurring basis"
+        description="Manage recurring cadence for internal pipelines and external agent work"
         actions={
           <Button onClick={screen.openNewScheduleDialog}>
             <Plus className="mr-2 h-4 w-4" />
@@ -58,6 +58,7 @@ export default function SchedulesPage() {
         editingTask={screen.editingTask}
         formData={screen.formData}
         pipelines={screen.pipelines}
+        agentTaskTypes={screen.agentTaskTypes}
         isLoading={screen.isLoading}
         setOpen={(open) => {
           if (open) {
