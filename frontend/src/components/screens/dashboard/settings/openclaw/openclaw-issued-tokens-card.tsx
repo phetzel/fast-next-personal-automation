@@ -112,8 +112,8 @@ export function OpenClawIssuedTokensCard({
       <CardHeader>
         <CardTitle>Issued Tokens</CardTitle>
         <CardDescription>
-          These tokens are scoped to the current user. Ingested jobs will be written into this user
-          account.
+          These tokens are scoped to the current user. Scheduled agent work and direct job updates
+          will be written into this user account.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">

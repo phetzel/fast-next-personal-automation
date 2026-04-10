@@ -70,7 +70,7 @@ export function ReviewQueue({ messages, isLoading, onReview }: ReviewQueueProps)
     <Card>
       <CardContent className="space-y-4 p-6">
         {messages.map((message) => {
-          const selectedBucket = buckets[message.id] ?? (message.bucket ?? "review");
+          const selectedBucket = buckets[message.id] ?? message.bucket ?? "review";
           return (
             <div key={message.id} className="space-y-4 rounded-xl border p-4">
               <div className="space-y-2">
@@ -84,7 +84,7 @@ export function ReviewQueue({ messages, isLoading, onReview }: ReviewQueueProps)
                     </span>
                   ) : null}
                   {message.triage_confidence !== null ? (
-                    <span className="rounded-full bg-muted px-2 py-1 font-medium">
+                    <span className="bg-muted rounded-full px-2 py-1 font-medium">
                       {Math.round(message.triage_confidence * 100)}%
                     </span>
                   ) : null}
@@ -95,8 +95,12 @@ export function ReviewQueue({ messages, isLoading, onReview }: ReviewQueueProps)
                     {message.from_address} · {message.source_email_address}
                   </p>
                 </div>
-                <p className="text-muted-foreground text-sm">{message.summary || "No summary available."}</p>
-                <p className="text-muted-foreground text-xs">{formatDateTime(message.received_at)}</p>
+                <p className="text-muted-foreground text-sm">
+                  {message.summary || "No summary available."}
+                </p>
+                <p className="text-muted-foreground text-xs">
+                  {formatDateTime(message.received_at)}
+                </p>
               </div>
 
               <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">

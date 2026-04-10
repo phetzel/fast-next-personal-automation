@@ -26,6 +26,7 @@ X-Integration-Token: oct_...
 
 ## Token Scopes
 
+- `jobs:search`
 - `jobs:ingest`
 - `jobs:analyze`
 - `jobs:prep`
@@ -34,16 +35,23 @@ X-Integration-Token: oct_...
 ## Routes
 
 ```http
+GET  /api/v1/integrations/agents/task-types
+POST /api/v1/integrations/agents/tasks/claim
+POST /api/v1/integrations/agents/tasks/{task_id}/heartbeat
+POST /api/v1/integrations/agents/tasks/{task_id}/complete
+POST /api/v1/integrations/agents/tasks/{task_id}/fail
 POST /api/v1/integrations/openclaw/jobs/ingest
 POST /api/v1/integrations/openclaw/jobs/{job_id}/analyze
 POST /api/v1/integrations/openclaw/jobs/prep-batch
 POST /api/v1/integrations/openclaw/jobs/{job_id}/apply-success
 ```
 
+Machine-agent task polling is documented in [external-agent-tasks.md](./external-agent-tasks.md).
+
 ## Token Setup
 
 1. Go to `/settings/openclaw` and create a token with the scopes OpenClaw needs.
-   - The current default is all four jobs scopes: `jobs:ingest`, `jobs:analyze`, `jobs:prep`, `jobs:apply`.
+   - The current default is all five jobs scopes: `jobs:search`, `jobs:ingest`, `jobs:analyze`, `jobs:prep`, `jobs:apply`.
 2. Copy the plaintext `oct_...` token immediately. It is only shown once.
 3. Configure the OpenClaw droplet:
 
@@ -51,6 +59,17 @@ POST /api/v1/integrations/openclaw/jobs/{job_id}/apply-success
 export PERSONAL_AUTOMATIONS_API_BASE_URL=https://api.example.com
 export PERSONAL_AUTOMATIONS_OPENCLAW_TOKEN=oct_...
 ```
+
+## Scheduled External Work
+
+Recurring browser work is configured in `/schedules`, not inside OpenClaw. The app owns cadence and produces claimable runtime tasks for external agents.
+
+Current supported scheduled task types:
+
+- `jobs.search` with scope `jobs:search`
+- `jobs.analyze` with scope `jobs:analyze`
+
+OpenClaw should poll the generic agent-task claim route on its own schedule and execute whatever due work is returned.
 
 ## Ingest Payload
 

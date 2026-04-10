@@ -68,7 +68,9 @@ class TestCalendarOccurrenceClamping:
             user_id=user_id,
             name="Daily prep",
             description=None,
+            schedule_kind="pipeline",
             pipeline_name="job_prep",
+            agent_task_type=None,
             cron_expression="0 9 * * *",
             timezone="UTC",
             enabled=True,
@@ -123,7 +125,9 @@ class TestScheduledTaskServiceUpdates:
             payload = ScheduledTaskCreate(
                 name="Disabled schedule",
                 description=None,
+                schedule_kind="pipeline",
                 pipeline_name="job_prep",
+                agent_task_type=None,
                 cron_expression="0 9 * * *",
                 timezone="UTC",
                 enabled=False,
@@ -135,6 +139,46 @@ class TestScheduledTaskServiceUpdates:
         kwargs = create_mock.await_args.kwargs
         assert kwargs["enabled"] is False
         assert kwargs["next_run_at"] is None
+
+    @pytest.mark.anyio
+    async def test_create_agent_task_schedule_uses_agent_task_target(self) -> None:
+        """Agent-task schedules should validate against the registered task definition."""
+        db = AsyncMock()
+        service = ScheduledTaskService(db)
+        user_id = uuid4()
+        created_task = SimpleNamespace(id=uuid4())
+        definition = SimpleNamespace(parse_schedule_input=lambda value: value)
+
+        with (
+            patch("app.services.scheduled_task.get_agent_task", return_value=definition),
+            patch.object(
+                service.repo,
+                "create_with_data",
+                AsyncMock(return_value=created_task),
+            ) as create_mock,
+        ):
+            payload = ScheduledTaskCreate(
+                name="Daily jobs search",
+                description=None,
+                schedule_kind="agent_task",
+                pipeline_name=None,
+                agent_task_type="jobs.search",
+                cron_expression="0 */6 * * *",
+                timezone="UTC",
+                enabled=True,
+                input_params={"search_terms": "backend engineer remote", "max_results": 25},
+                color="emerald",
+            )
+            await service.create_task(user_id, payload)
+
+        kwargs = create_mock.await_args.kwargs
+        assert kwargs["schedule_kind"] == "agent_task"
+        assert kwargs["pipeline_name"] is None
+        assert kwargs["agent_task_type"] == "jobs.search"
+        assert kwargs["input_params"] == {
+            "search_terms": "backend engineer remote",
+            "max_results": 25,
+        }
 
     @pytest.mark.anyio
     async def test_update_task_allows_clearing_nullable_fields(self) -> None:
@@ -149,7 +193,9 @@ class TestScheduledTaskServiceUpdates:
             user_id=user_id,
             name="Daily prep",
             description="to be cleared",
+            schedule_kind="pipeline",
             pipeline_name="job_prep",
+            agent_task_type=None,
             cron_expression="0 9 * * *",
             timezone="UTC",
             enabled=True,
@@ -164,6 +210,10 @@ class TestScheduledTaskServiceUpdates:
 
         with (
             patch.object(service, "get_task", AsyncMock(return_value=task)),
+            patch(
+                "app.services.scheduled_task.get_pipeline_info",
+                return_value=SimpleNamespace(name="job_prep"),
+            ),
             patch.object(
                 service.repo,
                 "update_fields",
@@ -195,7 +245,9 @@ class TestScheduledTaskServiceUpdates:
             user_id=user_id,
             name="Daily prep",
             description=None,
+            schedule_kind="pipeline",
             pipeline_name="job_prep",
+            agent_task_type=None,
             cron_expression="0 9 * * *",
             timezone="UTC",
             enabled=True,
@@ -208,6 +260,10 @@ class TestScheduledTaskServiceUpdates:
 
         with (
             patch.object(service, "get_task", AsyncMock(return_value=task)),
+            patch(
+                "app.services.scheduled_task.get_pipeline_info",
+                return_value=SimpleNamespace(name="job_prep"),
+            ),
             patch.object(
                 service.repo,
                 "update_fields",
@@ -236,7 +292,9 @@ class TestScheduledTaskServiceUpdates:
             user_id=user_id,
             name="Daily prep",
             description=None,
+            schedule_kind="pipeline",
             pipeline_name="job_prep",
+            agent_task_type=None,
             cron_expression="0 9 * * *",
             timezone="UTC",
             enabled=True,

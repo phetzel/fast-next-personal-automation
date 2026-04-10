@@ -3,6 +3,7 @@
  */
 
 export type EventColor = "sky" | "amber" | "violet" | "rose" | "emerald" | "orange";
+export type ScheduleKind = "pipeline" | "agent_task";
 
 /**
  * Scheduled task as returned from the API.
@@ -12,7 +13,9 @@ export interface ScheduledTask {
   user_id: string;
   name: string;
   description: string | null;
-  pipeline_name: string;
+  schedule_kind: ScheduleKind;
+  pipeline_name: string | null;
+  agent_task_type: string | null;
   cron_expression: string;
   timezone: string;
   enabled: boolean;
@@ -30,7 +33,9 @@ export interface ScheduledTask {
 export interface ScheduledTaskCreate {
   name: string;
   description?: string | null;
-  pipeline_name: string;
+  schedule_kind?: ScheduleKind;
+  pipeline_name?: string | null;
+  agent_task_type?: string | null;
   cron_expression: string;
   timezone?: string;
   enabled?: boolean;
@@ -44,7 +49,9 @@ export interface ScheduledTaskCreate {
 export interface ScheduledTaskUpdate {
   name?: string;
   description?: string | null;
-  pipeline_name?: string;
+  schedule_kind?: ScheduleKind;
+  pipeline_name?: string | null;
+  agent_task_type?: string | null;
   cron_expression?: string;
   timezone?: string;
   enabled?: boolean;
@@ -71,7 +78,10 @@ export interface CalendarOccurrence {
   task_id: string;
   title: string;
   description: string | null;
-  pipeline_name: string;
+  event_kind: string;
+  schedule_kind: ScheduleKind;
+  pipeline_name: string | null;
+  agent_task_type: string | null;
   start: string;
   end: string;
   all_day: boolean;
@@ -94,9 +104,12 @@ export interface CalendarOccurrencesResponse {
  */
 export interface CalendarRunEvent {
   id: string;
-  run_id: string;
+  event_kind: "pipeline_run" | "agent_task";
+  run_id: string | null;
+  agent_task_id: string | null;
   title: string;
-  pipeline_name: string;
+  pipeline_name: string | null;
+  agent_task_type: string | null;
   start: string;
   end: string;
   all_day: boolean;

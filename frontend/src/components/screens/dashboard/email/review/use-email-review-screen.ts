@@ -22,17 +22,13 @@ export function useEmailReviewScreen() {
     messages: messagesQuery.data?.items ?? [],
     total: messagesQuery.data?.total ?? 0,
     isLoading: messagesQuery.isLoading || messagesQuery.isFetching,
-    onReview: async (
-      messageId: string,
-      decision: "reviewed" | "ignored",
-      bucket?: EmailBucket
-    ) => {
+    onReview: async (messageId: string, decision: "reviewed" | "ignored", bucket?: EmailBucket) => {
       try {
         await reviewMutation.mutateAsync({
           messageId,
           input: {
             decision,
-            bucket: decision === "reviewed" ? bucket ?? null : undefined,
+            bucket: decision === "reviewed" ? (bucket ?? null) : undefined,
           },
         });
         await queryClient.invalidateQueries({ queryKey: queryKeys.email.all });

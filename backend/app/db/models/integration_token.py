@@ -11,9 +11,16 @@ from sqlalchemy.orm import Mapped, mapped_column
 from app.db.base import Base, TimestampMixin
 
 
+class IntegrationProvider(StrEnum):
+    """Supported external automation providers."""
+
+    OPENCLAW = "openclaw"
+
+
 class IntegrationScope(StrEnum):
     """Scopes supported by machine-to-machine integration tokens."""
 
+    JOBS_SEARCH = "jobs:search"
     JOBS_INGEST = "jobs:ingest"
     JOBS_ANALYZE = "jobs:analyze"
     JOBS_PREP = "jobs:prep"
@@ -21,6 +28,7 @@ class IntegrationScope(StrEnum):
 
 
 DEFAULT_OPENCLAW_SCOPES = [
+    IntegrationScope.JOBS_SEARCH.value,
     IntegrationScope.JOBS_INGEST.value,
     IntegrationScope.JOBS_ANALYZE.value,
     IntegrationScope.JOBS_PREP.value,
@@ -38,6 +46,12 @@ class IntegrationToken(Base, TimestampMixin):
         UUID(as_uuid=True),
         ForeignKey("users.id", ondelete="CASCADE"),
         nullable=False,
+        index=True,
+    )
+    provider: Mapped[str] = mapped_column(
+        String(50),
+        nullable=False,
+        default=IntegrationProvider.OPENCLAW.value,
         index=True,
     )
     name: Mapped[str] = mapped_column(String(255), nullable=False)

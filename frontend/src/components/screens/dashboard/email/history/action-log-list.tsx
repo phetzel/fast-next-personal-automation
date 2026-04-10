@@ -51,7 +51,7 @@ export function ActionLogList({ logs, isLoading }: ActionLogListProps) {
                 <span className="rounded-full bg-sky-500/10 px-2 py-1 font-medium text-sky-700">
                   {log.action_type}
                 </span>
-                <span className="rounded-full bg-muted px-2 py-1 font-medium">
+                <span className="bg-muted rounded-full px-2 py-1 font-medium">
                   {log.action_status}
                 </span>
                 <span className="rounded-full bg-emerald-500/10 px-2 py-1 font-medium text-emerald-700">

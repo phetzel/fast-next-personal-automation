@@ -16,12 +16,19 @@ from app.core.exceptions import (
 )
 from app.db.models.integration_token import (
     DEFAULT_OPENCLAW_SCOPES,
+    IntegrationProvider,
     IntegrationScope,
     IntegrationToken,
 )
 from app.repositories import integration_token as integration_token_repo
 
 _OPENCLAW_ALLOWED_SCOPES = {scope.value for scope in IntegrationScope}
+_ALLOWED_SCOPES_BY_PROVIDER = {
+    IntegrationProvider.OPENCLAW.value: _OPENCLAW_ALLOWED_SCOPES,
+}
+_DEFAULT_SCOPES_BY_PROVIDER = {
+    IntegrationProvider.OPENCLAW.value: list(DEFAULT_OPENCLAW_SCOPES),
+}
 logger = logging.getLogger(__name__)
 
 
@@ -31,25 +38,28 @@ class IntegrationTokenService:
     def __init__(self, db: AsyncSession):
         self.db = db
 
-    async def create_openclaw_token(
+    async def create_token(
         self,
         *,
         user_id: UUID,
+        provider: str,
         name: str,
         scopes: list[str] | None = None,
         expires_at: datetime | None = None,
     ) -> tuple[IntegrationToken, str]:
-        """Create a new OpenClaw integration token and return plaintext once."""
-        requested_scopes = scopes or list(DEFAULT_OPENCLAW_SCOPES)
-        invalid_scopes = [
-            scope for scope in requested_scopes if scope not in _OPENCLAW_ALLOWED_SCOPES
-        ]
+        """Create a new integration token and return plaintext once."""
+        allowed_scopes = _ALLOWED_SCOPES_BY_PROVIDER.get(provider)
+        if allowed_scopes is None:
+            raise ValidationError(message="Unsupported integration provider")
+
+        requested_scopes = scopes or list(_DEFAULT_SCOPES_BY_PROVIDER[provider])
+        invalid_scopes = [scope for scope in requested_scopes if scope not in allowed_scopes]
         if invalid_scopes:
             raise ValidationError(
                 message="Invalid integration token scopes requested",
                 details={
                     "invalid_scopes": invalid_scopes,
-                    "allowed_scopes": sorted(_OPENCLAW_ALLOWED_SCOPES),
+                    "allowed_scopes": sorted(allowed_scopes),
                 },
             )
 
@@ -65,6 +75,7 @@ class IntegrationTokenService:
         token = await integration_token_repo.create(
             self.db,
             user_id=user_id,
+            provider=provider,
             name=name,
             token_hash=token_hash,
             scopes=requested_scopes,
@@ -72,9 +83,31 @@ class IntegrationTokenService:
         )
         return token, plaintext_token
 
-    async def list_tokens_for_user(self, user_id: UUID) -> list[IntegrationToken]:
+    async def create_openclaw_token(
+        self,
+        *,
+        user_id: UUID,
+        name: str,
+        scopes: list[str] | None = None,
+        expires_at: datetime | None = None,
+    ) -> tuple[IntegrationToken, str]:
+        """Create a new OpenClaw integration token and return plaintext once."""
+        return await self.create_token(
+            user_id=user_id,
+            provider=IntegrationProvider.OPENCLAW.value,
+            name=name,
+            scopes=scopes,
+            expires_at=expires_at,
+        )
+
+    async def list_tokens_for_user(
+        self,
+        user_id: UUID,
+        *,
+        provider: str | None = None,
+    ) -> list[IntegrationToken]:
         """List integration tokens for a user."""
-        return await integration_token_repo.list_by_user(self.db, user_id)
+        return await integration_token_repo.list_by_user(self.db, user_id, provider=provider)
 
     async def revoke_token_for_user(self, token_id: UUID, user_id: UUID) -> IntegrationToken:
         """Revoke one user-owned token."""
@@ -83,13 +116,14 @@ class IntegrationTokenService:
             raise NotFoundError(message="Integration token not found")
         return await integration_token_repo.revoke(self.db, token)
 
-    async def verify_openclaw_token(
+    async def verify_token(
         self,
         plaintext_token: str,
         *,
-        required_scope: str = IntegrationScope.JOBS_INGEST.value,
+        provider: str | None = None,
+        required_scope: str | None = None,
     ) -> IntegrationToken:
-        """Validate a plaintext token and required scope."""
+        """Validate a plaintext token and optional provider/scope."""
         token_hash = integration_token_repo.hash_token(
             plaintext_token,
             pepper=settings.SECRET_KEY,
@@ -97,7 +131,7 @@ class IntegrationTokenService:
         token = await integration_token_repo.get_by_hash(self.db, token_hash)
         if token is None:
             logger.warning(
-                "OpenClaw integration token lookup failed",
+                "Integration token lookup failed",
                 extra={
                     "token_hash_prefix": token_hash[:12],
                     "token_length": len(plaintext_token),
@@ -111,6 +145,12 @@ class IntegrationTokenService:
         if not token.is_active:
             raise AuthenticationError(message="Integration token is inactive")
 
+        if provider is not None and token.provider != provider:
+            raise AuthorizationError(
+                message="Integration token does not match required provider",
+                details={"provider": provider},
+            )
+
         if token.expires_at is not None:
             now = datetime.now(UTC)
             expires_at = token.expires_at
@@ -119,7 +159,7 @@ class IntegrationTokenService:
             if expires_at <= now:
                 raise AuthenticationError(message="Integration token has expired")
 
-        if required_scope not in token.scopes:
+        if required_scope is not None and required_scope not in token.scopes:
             raise AuthorizationError(
                 message="Integration token is missing required scope",
                 details={"required_scope": required_scope},
@@ -127,3 +167,16 @@ class IntegrationTokenService:
 
         await integration_token_repo.set_last_used_now(self.db, token)
         return token
+
+    async def verify_openclaw_token(
+        self,
+        plaintext_token: str,
+        *,
+        required_scope: str = IntegrationScope.JOBS_INGEST.value,
+    ) -> IntegrationToken:
+        """Validate a plaintext OpenClaw token and required scope."""
+        return await self.verify_token(
+            plaintext_token,
+            provider=IntegrationProvider.OPENCLAW.value,
+            required_scope=required_scope,
+        )

@@ -74,6 +74,7 @@ class DatabaseScheduleSource(ScheduleSource):
 
     async def _refresh_schedules(self) -> None:
         """Reload all schedules from the database."""
+        from app.db.models.scheduled_task import ScheduleKind
         from app.db.session import get_db_context
         from app.repositories import scheduled_task_repo
 
@@ -83,7 +84,10 @@ class DatabaseScheduleSource(ScheduleSource):
 
         try:
             async with get_db_context() as db:
-                db_tasks = await scheduled_task_repo.get_all_enabled(db)
+                db_tasks = await scheduled_task_repo.get_all_enabled(
+                    db,
+                    schedule_kind=ScheduleKind.PIPELINE.value,
+                )
 
                 for task in db_tasks:
                     schedule_id = str(task.id)

@@ -183,9 +183,14 @@ OpenClaw uses scoped per-user integration tokens, separate from the global API k
 
 ### Current scopes and routes
 
-- Supported scopes: `jobs:ingest`, `jobs:analyze`, `jobs:prep`, `jobs:apply`
+- Supported scopes: `jobs:search`, `jobs:ingest`, `jobs:analyze`, `jobs:prep`, `jobs:apply`
 - Header name: `X-Integration-Token`
 - Current routes using it:
+  - `GET /api/v1/integrations/agents/task-types`
+  - `POST /api/v1/integrations/agents/tasks/claim`
+  - `POST /api/v1/integrations/agents/tasks/{task_id}/heartbeat`
+  - `POST /api/v1/integrations/agents/tasks/{task_id}/complete`
+  - `POST /api/v1/integrations/agents/tasks/{task_id}/fail`
   - `POST /api/v1/integrations/openclaw/jobs/ingest`
   - `POST /api/v1/integrations/openclaw/jobs/{job_id}/analyze`
   - `POST /api/v1/integrations/openclaw/jobs/prep-batch`
@@ -199,7 +204,7 @@ OpenClaw uses scoped per-user integration tokens, separate from the global API k
 1. Authenticated user creates token:
    - `POST /api/v1/integrations/openclaw/tokens`
    - Web UI: `/settings/openclaw`
-   - Default scopes now include all current jobs actions: `jobs:ingest`, `jobs:analyze`, `jobs:prep`, `jobs:apply`
+   - Default scopes now include all current jobs actions: `jobs:search`, `jobs:ingest`, `jobs:analyze`, `jobs:prep`, `jobs:apply`
 2. Plaintext token (`oct_...`) is returned once; only hash is stored server-side.
 3. OpenClaw sends token in `X-Integration-Token` when calling one of the scoped machine routes.
 4. User can revoke token:

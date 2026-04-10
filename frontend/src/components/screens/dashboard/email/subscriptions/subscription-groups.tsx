@@ -63,7 +63,7 @@ export function SubscriptionGroups({
                   <span className="rounded-full bg-sky-500/10 px-2 py-1 font-medium text-sky-700">
                     {group.archive_count} archive
                   </span>
-                  <span className="rounded-full bg-muted px-2 py-1 font-medium">
+                  <span className="bg-muted rounded-full px-2 py-1 font-medium">
                     {group.total_messages} messages
                   </span>
                 </div>
@@ -77,7 +77,10 @@ export function SubscriptionGroups({
                   <Archive className="mr-2 h-4 w-4" />
                   Approve Cleanup
                 </Button>
-                <Button variant="outline" onClick={() => onDismiss(group.representative_message_id)}>
+                <Button
+                  variant="outline"
+                  onClick={() => onDismiss(group.representative_message_id)}
+                >
                   <ShieldCheck className="mr-2 h-4 w-4" />
                   Always Keep
                 </Button>
@@ -106,9 +109,7 @@ export function SubscriptionGroups({
                         </span>
                       ) : null}
                       {!message.unsubscribe_candidate && !message.archive_recommended ? (
-                        <span className="rounded-full bg-muted px-2 py-1 font-medium">
-                          keep
-                        </span>
+                        <span className="bg-muted rounded-full px-2 py-1 font-medium">keep</span>
                       ) : null}
                     </div>
                   </div>

@@ -1,7 +1,17 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Button, Card, Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue, Switch } from "@/components/ui";
+import {
+  Button,
+  Card,
+  Input,
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+  Switch,
+} from "@/components/ui";
 import type { EmailBucket, EmailDestination, EmailDestinationInput } from "@/types";
 import { Pencil, Plus, Trash2 } from "lucide-react";
 
@@ -123,7 +133,8 @@ export function SenderRulesCard({
         <div>
           <h2 className="text-lg font-semibold">Sender Rules</h2>
           <p className="text-muted-foreground mt-1 text-sm">
-            Manage cleanup rules for senders you always keep, archive, or route into a specific bucket.
+            Manage cleanup rules for senders you always keep, archive, or route into a specific
+            bucket.
           </p>
         </div>
       </div>
@@ -133,14 +144,18 @@ export function SenderRulesCard({
           <Input
             placeholder="newsletter.example.com"
             value={form.pattern}
-            onChange={(event) => setForm((current) => ({ ...current, pattern: event.target.value }))}
+            onChange={(event) =>
+              setForm((current) => ({ ...current, pattern: event.target.value }))
+            }
           />
           <div className="grid gap-3 sm:grid-cols-2">
             <label className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
               <span>Rule active</span>
               <Switch
                 checked={form.isActive}
-                onCheckedChange={(checked) => setForm((current) => ({ ...current, isActive: checked }))}
+                onCheckedChange={(checked) =>
+                  setForm((current) => ({ ...current, isActive: checked }))
+                }
               />
             </label>
             <label className="flex items-center justify-between rounded-lg border px-3 py-2 text-sm">
@@ -162,7 +177,11 @@ export function SenderRulesCard({
               <Switch
                 checked={form.queueUnsubscribe}
                 onCheckedChange={(checked) =>
-                  setForm((current) => ({ ...current, queueUnsubscribe: checked, alwaysKeep: false }))
+                  setForm((current) => ({
+                    ...current,
+                    queueUnsubscribe: checked,
+                    alwaysKeep: false,
+                  }))
                 }
               />
             </label>
@@ -214,7 +233,8 @@ export function SenderRulesCard({
       <div className="space-y-3">
         {senderRules.length === 0 ? (
           <div className="text-muted-foreground rounded-lg border border-dashed p-4 text-sm">
-            No sender rules yet. Approve a sender from the subscriptions queue or add one manually here.
+            No sender rules yet. Approve a sender from the subscriptions queue or add one manually
+            here.
           </div>
         ) : (
           senderRules.map((rule) => (
@@ -225,7 +245,7 @@ export function SenderRulesCard({
               <div className="space-y-2">
                 <div className="flex flex-wrap items-center gap-2">
                   <p className="font-medium">{getPattern(rule) || rule.name}</p>
-                  <span className="rounded-full bg-muted px-2 py-1 text-xs font-medium">
+                  <span className="bg-muted rounded-full px-2 py-1 text-xs font-medium">
                     {rule.is_active ? "Active" : "Paused"}
                   </span>
                   {rule.always_keep ? (

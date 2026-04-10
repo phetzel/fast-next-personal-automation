@@ -553,7 +553,7 @@ Creates a token and returns the plaintext token once.
 Request:
 
 - `name`
-- `scopes` default `["jobs:ingest", "jobs:analyze", "jobs:prep", "jobs:apply"]`
+- `scopes` default `["jobs:search", "jobs:ingest", "jobs:analyze", "jobs:prep", "jobs:apply"]`
 - `expires_at` optional
 
 Response:

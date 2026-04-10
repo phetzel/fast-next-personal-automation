@@ -103,7 +103,9 @@ function MessageActions({
     try {
       await executeMutation.mutateAsync({ messageId: message.id, input: { action } });
       await queryClient.invalidateQueries({ queryKey: queryKeys.email.all });
-      toast.success(`Message ${action === "archive" ? "archived" : action === "mark_read" ? "marked as read" : "trashed"}`);
+      toast.success(
+        `Message ${action === "archive" ? "archived" : action === "mark_read" ? "marked as read" : "trashed"}`
+      );
       onAction();
     } catch (error) {
       toast.error(error instanceof Error ? error.message : `Failed to ${action}`);
@@ -286,7 +288,7 @@ export function TriageList({
 
         {/* Bulk action toolbar */}
         {hasSelected && (
-          <div className="flex items-center gap-3 rounded-lg border bg-muted/50 p-3">
+          <div className="bg-muted/50 flex items-center gap-3 rounded-lg border p-3">
             <span className="text-sm font-medium">{selectedIds.size} selected</span>
             <Button
               variant="outline"
@@ -347,7 +349,7 @@ export function TriageList({
         ) : (
           <div className="space-y-3">
             {messages.length > 1 && (
-              <label className="flex items-center gap-2 text-sm text-muted-foreground">
+              <label className="text-muted-foreground flex items-center gap-2 text-sm">
                 <Checkbox
                   checked={selectedIds.size === messages.length}
                   onCheckedChange={toggleSelectAll}
