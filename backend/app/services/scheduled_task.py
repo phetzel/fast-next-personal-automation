@@ -6,6 +6,7 @@ from uuid import UUID
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
 from croniter import croniter
+from pydantic import ValidationError as PydanticValidationError
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.agent_tasks import get_agent_task
@@ -49,6 +50,25 @@ def _validate_cron_expression(cron_expression: str) -> None:
         raise ValidationError(
             message=f"Invalid cron expression: {cron_expression}",
             details={"cron_expression": cron_expression, "error": str(exc)},
+        ) from exc
+
+
+def _validate_agent_task_schedule_input(
+    *,
+    agent_task_type: str,
+    definition,
+    input_params: dict[str, Any] | None,
+) -> None:
+    """Validate agent-task schedule input and normalize schema errors."""
+    try:
+        definition.parse_schedule_input(input_params)
+    except PydanticValidationError as exc:
+        raise ValidationError(
+            message=f"Invalid input_params for agent task type: {agent_task_type}",
+            details={
+                "agent_task_type": agent_task_type,
+                "errors": exc.errors(include_url=False),
+            },
         ) from exc
 
 
@@ -147,7 +167,11 @@ class ScheduledTaskService(BaseService[ScheduledTask, ScheduledTaskRepository]):
                     message=f"Agent task type not found: {agent_task_type}",
                     details={"agent_task_type": agent_task_type},
                 )
-            definition.parse_schedule_input(input_params)
+            _validate_agent_task_schedule_input(
+                agent_task_type=agent_task_type,
+                definition=definition,
+                input_params=input_params,
+            )
             return
 
         raise ValidationError(

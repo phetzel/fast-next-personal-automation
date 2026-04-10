@@ -5,6 +5,8 @@ from __future__ import annotations
 from datetime import UTC, datetime, timedelta
 from uuid import UUID
 
+from pydantic import ValidationError as PydanticValidationError
+
 from app.agent_tasks import get_agent_task, list_agent_tasks_filtered
 from app.core.exceptions import NotFoundError, ValidationError
 from app.db.models.agent_task import AgentTask, AgentTaskStatus
@@ -16,6 +18,36 @@ from app.services.scheduled_task import _calculate_next_run
 
 def _utcnow() -> datetime:
     return datetime.now(UTC)
+
+
+def _parse_schedule_input_or_raise(*, schedule, definition):
+    """Parse persisted schedule input and normalize schema errors."""
+    try:
+        return definition.parse_schedule_input(schedule.input_params)
+    except PydanticValidationError as exc:
+        raise ValidationError(
+            message=f"Invalid schedule input for agent task type: {schedule.agent_task_type}",
+            details={
+                "schedule_id": str(schedule.id),
+                "agent_task_type": schedule.agent_task_type,
+                "errors": exc.errors(include_url=False),
+            },
+        ) from exc
+
+
+def _parse_result_or_raise(*, task, definition, result_data: dict):
+    """Parse submitted agent results and normalize schema errors."""
+    try:
+        return definition.parse_result(result_data)
+    except PydanticValidationError as exc:
+        raise ValidationError(
+            message=f"Invalid result payload for agent task type: {task.task_type}",
+            details={
+                "task_id": str(task.id),
+                "task_type": task.task_type,
+                "errors": exc.errors(include_url=False),
+            },
+        ) from exc
 
 
 class AgentTaskService:
@@ -93,7 +125,10 @@ class AgentTaskService:
                     message=f"Unknown agent task type: {schedule.agent_task_type}"
                 )
 
-            schedule_input = definition.parse_schedule_input(schedule.input_params)
+            schedule_input = _parse_schedule_input_or_raise(
+                schedule=schedule,
+                definition=definition,
+            )
             payload_model = await definition.build_payload(self.db, schedule, schedule_input)
 
             await scheduled_task_repo.update_last_run(
@@ -147,7 +182,11 @@ class AgentTaskService:
         if definition is None:
             raise ValidationError(message=f"Unknown agent task type: {task.task_type}")
 
-        parsed_result = definition.parse_result(result_data)
+        parsed_result = _parse_result_or_raise(
+            task=task,
+            definition=definition,
+            result_data=result_data,
+        )
         applied_summary = await definition.apply_result(self.db, task, parsed_result, token)
 
         updated = await agent_task_repo.update(

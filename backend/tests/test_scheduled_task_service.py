@@ -6,6 +6,7 @@ from unittest.mock import AsyncMock, patch
 from uuid import uuid4
 
 import pytest
+from pydantic import BaseModel
 
 from app.core.exceptions import ValidationError
 from app.schemas.scheduled_task import ScheduledTaskCreate, ScheduledTaskUpdate
@@ -179,6 +180,43 @@ class TestScheduledTaskServiceUpdates:
             "search_terms": "backend engineer remote",
             "max_results": 25,
         }
+
+    @pytest.mark.anyio
+    async def test_create_agent_task_schedule_rewraps_schema_errors(self) -> None:
+        """Invalid agent-task schedule input should raise app ValidationError."""
+        db = AsyncMock()
+        service = ScheduledTaskService(db)
+        user_id = uuid4()
+
+        class SearchScheduleInput(BaseModel):
+            search_terms: str
+
+        definition = SimpleNamespace(
+            parse_schedule_input=lambda value: SearchScheduleInput(**(value or {}))
+        )
+
+        with (
+            patch("app.services.scheduled_task.get_agent_task", return_value=definition),
+            pytest.raises(
+                ValidationError, match="Invalid input_params for agent task type"
+            ) as exc_info,
+        ):
+            payload = ScheduledTaskCreate(
+                name="Broken jobs search",
+                description=None,
+                schedule_kind="agent_task",
+                pipeline_name=None,
+                agent_task_type="jobs.search",
+                cron_expression="0 */6 * * *",
+                timezone="UTC",
+                enabled=True,
+                input_params={"max_results": 25},
+                color="emerald",
+            )
+            await service.create_task(user_id, payload)
+
+        assert exc_info.value.details["agent_task_type"] == "jobs.search"
+        assert exc_info.value.details["errors"]
 
     @pytest.mark.anyio
     async def test_update_task_allows_clearing_nullable_fields(self) -> None:
