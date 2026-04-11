@@ -22,9 +22,21 @@ def upgrade() -> None:
         UPDATE scheduled_tasks
         SET
             pipeline_name = 'email_triage',
-            name = 'Inbox triage',
-            description = 'Classify recent inbox messages and route job or finance items.',
-            color = 'amber',
+            name = CASE
+                WHEN name IN ('Email job sync', 'Job alert email sync') THEN 'Inbox triage'
+                ELSE name
+            END,
+            description = CASE
+                WHEN description IN (
+                    'Default Gmail sync created when you connect email.',
+                    'Fetch Gmail job-alert emails and extract job records.'
+                ) THEN 'Classify recent inbox messages and route job or finance items.'
+                ELSE description
+            END,
+            color = CASE
+                WHEN color = 'sky' THEN 'amber'
+                ELSE color
+            END,
             input_params = CASE
                 WHEN input_params IS NULL THEN NULL
                 ELSE jsonb_strip_nulls(

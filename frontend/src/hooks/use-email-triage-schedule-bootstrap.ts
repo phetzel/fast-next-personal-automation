@@ -7,7 +7,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { useSchedulesQuery } from "./queries/schedules";
 import type { EmailSource, ScheduledTask, ScheduledTaskCreate } from "@/types";
 
-const DEFAULT_TIMEZONE = "America/Los_Angeles";
+const DEFAULT_TIMEZONE = "UTC";
 const DEFAULT_TRIAGE_CRON = "0 8 * * *";
 const TRIAGE_NAME = "Inbox triage";
 const TRIAGE_DESCRIPTION = "Classify recent inbox messages and route job or finance items.";
@@ -16,17 +16,23 @@ function isTriageSchedule(task: ScheduledTask) {
   return task.schedule_kind === "pipeline" && task.pipeline_name === "email_triage";
 }
 
+function isLegacySyncSchedule(task: ScheduledTask) {
+  return task.schedule_kind === "pipeline" && task.pipeline_name === "email_sync_jobs";
+}
+
 export function buildEmailTriageSchedulePayload(
   sources: EmailSource[],
   schedules: ScheduledTask[],
   timezone = DEFAULT_TIMEZONE
 ): ScheduledTaskCreate | null {
   const hasActiveSource = sources.some((source) => source.is_active);
-  const hasExistingTriageSchedule = schedules.some(isTriageSchedule);
+  const hasExistingEmailSchedule = schedules.some(
+    (task) => isTriageSchedule(task) || isLegacySyncSchedule(task)
+  );
   if (!hasActiveSource) {
     return null;
   }
-  if (hasExistingTriageSchedule) {
+  if (hasExistingEmailSchedule) {
     return null;
   }
 
@@ -61,8 +67,11 @@ export function useEnsureEmailTriageSchedule(sources: EmailSource[]) {
       return;
     }
 
-    const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone?.trim() || DEFAULT_TIMEZONE;
-    const payload = buildEmailTriageSchedulePayload(sources, schedulesQuery.data.tasks, timezone);
+    const payload = buildEmailTriageSchedulePayload(
+      sources,
+      schedulesQuery.data.tasks,
+      DEFAULT_TIMEZONE
+    );
 
     if (!payload || attemptedCreationRef.current || createMutation.isPending) {
       return;

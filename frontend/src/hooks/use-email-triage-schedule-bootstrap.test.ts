@@ -44,12 +44,8 @@ function makeSchedule(overrides: Partial<ScheduledTask> = {}): ScheduledTask {
 }
 
 describe("buildEmailTriageSchedulePayload", () => {
-  it("creates a default triage schedule when an active source exists and none is configured", () => {
-    const payload = buildEmailTriageSchedulePayload(
-      [makeSource()],
-      [makeSchedule()],
-      "America/New_York"
-    );
+  it("creates a default triage schedule when an active source exists and no email schedule is configured", () => {
+    const payload = buildEmailTriageSchedulePayload([makeSource()], [], "America/New_York");
 
     expect(payload).toEqual({
       name: "Inbox triage",
@@ -67,6 +63,12 @@ describe("buildEmailTriageSchedulePayload", () => {
       [makeSource()],
       [makeSchedule({ pipeline_name: "email_triage" })]
     );
+
+    expect(payload).toBeNull();
+  });
+
+  it("returns null when a legacy email sync schedule already exists", () => {
+    const payload = buildEmailTriageSchedulePayload([makeSource()], [makeSchedule()]);
 
     expect(payload).toBeNull();
   });
