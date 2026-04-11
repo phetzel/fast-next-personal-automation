@@ -1,6 +1,6 @@
 import { FeatureLinkCard } from "@/components/shared/navigation";
 import { ROUTES } from "@/lib/constants";
-import { Archive, ClipboardList, History, Inbox, RefreshCw, Sparkles } from "lucide-react";
+import { Archive, ClipboardList, History, Inbox, Settings, Sparkles } from "lucide-react";
 
 export function EmailOverviewQuickActionsGrid() {
   return (
@@ -34,10 +34,10 @@ export function EmailOverviewQuickActionsGrid() {
         tone="purple"
       />
       <FeatureLinkCard
-        href={ROUTES.EMAIL_SYNCS}
-        icon={RefreshCw}
-        title="Sync History"
-        description="View past sync operations"
+        href={ROUTES.SETTINGS_EMAIL}
+        icon={Settings}
+        title="Email Settings"
+        description="Manage connected accounts and sender rules"
         tone="blue"
       />
       <FeatureLinkCard

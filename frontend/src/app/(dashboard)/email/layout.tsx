@@ -13,7 +13,7 @@ const routeLabels: Record<string, string> = {
   [ROUTES.EMAIL_REVIEW]: "Review",
   [ROUTES.EMAIL_SUBSCRIPTIONS]: "Subscriptions",
   [ROUTES.EMAIL_HISTORY]: "History",
-  [ROUTES.EMAIL_SYNCS]: "Sync History",
+  [ROUTES.EMAIL_SYNCS]: "Legacy Syncs",
   [ROUTES.EMAIL_MESSAGES]: "Messages",
 };
 

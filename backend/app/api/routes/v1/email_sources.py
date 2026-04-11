@@ -184,7 +184,7 @@ async def gmail_callback(request: Request, db: DBSession):
 
         # Ensure email routing/scheduling defaults exist for all connected users.
         await email_service.ensure_default_destination(user_id)
-        await email_service.ensure_default_sync_schedule(user_id)
+        await email_service.ensure_default_triage_schedule(user_id)
         await db.commit()
 
         # Redirect to frontend with success

@@ -11,7 +11,6 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from app.clients.gmail import GmailClient
-from app.core.config import settings
 from app.core.exceptions import BadRequestError, NotFoundError
 from app.db.models.email_action_log import EmailActionLog
 from app.db.models.email_destination import EmailDestination
@@ -75,6 +74,7 @@ DEFAULT_FINANCE_SENDERS = [
 ]
 DEFAULT_CLEANUP_PRIORITY = 100
 CLEANUP_GROUP_BATCH_SIZE = 500
+DEFAULT_TRIAGE_CRON = "0 8 * * *"
 
 
 def _build_default_sync_cron(interval_minutes: int) -> str:
@@ -274,12 +274,12 @@ class EmailService:
             priority=0,
         )
 
-    async def ensure_default_sync_schedule(self, user_id: UUID) -> Any:
-        """Ensure the user has a default scheduled email sync."""
+    async def ensure_default_triage_schedule(self, user_id: UUID) -> Any:
+        """Ensure the user has a default scheduled inbox triage run."""
         tasks, _ = await scheduled_task_repo.get_by_user(
             self.db,
             user_id,
-            pipeline_name="email_sync_jobs",
+            pipeline_name="email_triage",
             skip=0,
             limit=1,
         )
@@ -290,16 +290,16 @@ class EmailService:
         return await schedule_service.create_task(
             user_id,
             ScheduledTaskCreate(
-                name="Email job sync",
-                description="Default Gmail sync created when you connect email.",
+                name="Inbox triage",
+                description="Classify recent inbox messages and route job or finance items.",
                 schedule_kind="pipeline",
-                pipeline_name="email_sync_jobs",
+                pipeline_name="email_triage",
                 agent_task_type=None,
-                cron_expression=_build_default_sync_cron(settings.EMAIL_SYNC_INTERVAL_MINUTES),
+                cron_expression=DEFAULT_TRIAGE_CRON,
                 timezone="UTC",
                 enabled=True,
                 input_params=None,
-                color="sky",
+                color="amber",
             ),
         )
 

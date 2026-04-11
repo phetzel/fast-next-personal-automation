@@ -43,13 +43,13 @@ export default function EmailMessagesPage() {
             <EmptyState
               icon={AlertCircle}
               title="No email sources connected"
-              description="Connect your Gmail account to start syncing emails."
+              description="Connect your Gmail account to start processing inbox messages."
             />
           ) : screen.messages.length === 0 ? (
             <EmptyState
               icon={Inbox}
               title="No messages found"
-              description="Run a sync to fetch new emails."
+              description="Process your inbox to fetch and classify recent emails."
             />
           ) : (
             <MessageList

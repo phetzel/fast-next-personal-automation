@@ -23,32 +23,7 @@ import type {
   EmailMessage,
   EmailSource,
   EmailSyncListResponse,
-  EmailSyncStats,
 } from "@/types";
-
-function buildEmailSyncStats(syncResponse: EmailSyncListResponse): EmailSyncStats | null {
-  const syncs = syncResponse.items;
-
-  if (syncs.length === 0) {
-    return null;
-  }
-
-  const successfulSyncs = syncs.filter((sync) => sync.status === "completed");
-  const failedSyncs = syncs.filter((sync) => sync.status === "failed");
-
-  return {
-    total_syncs: syncs.length,
-    successful_syncs: successfulSyncs.length,
-    failed_syncs: failedSyncs.length,
-    total_emails_processed: syncs.reduce((sum, sync) => sum + sync.emails_processed, 0),
-    total_jobs_extracted: syncs.reduce(
-      (sum, sync) => sum + (sync.sync_metadata?.jobs_extracted || 0),
-      0
-    ),
-    total_jobs_saved: syncs.reduce((sum, sync) => sum + (sync.sync_metadata?.jobs_saved || 0), 0),
-    last_sync: syncs[0] ?? null,
-  };
-}
 
 export function useEmailSourcesQuery() {
   return useQuery({
@@ -96,15 +71,10 @@ export function useEmailMessagesQuery(sourceId: string | null, limit = 50) {
   });
 }
 
-export function useEmailStatsQuery(limit = 100) {
+export function useEmailStatsQuery() {
   return useQuery({
     queryKey: queryKeys.email.stats(),
-    queryFn: async () => {
-      const syncResponse = await apiClient.get<EmailSyncListResponse>(
-        `/email/syncs?limit=${limit}`
-      );
-      return buildEmailSyncStats(syncResponse);
-    },
+    queryFn: () => apiClient.get<EmailTriageStats>("/email/triage/stats"),
   });
 }
 
@@ -246,5 +216,3 @@ export function useDeleteEmailDestinationMutation() {
     mutationFn: (id: string) => apiClient.delete<{ message: string }>(`/email/destinations/${id}`),
   });
 }
-
-export { buildEmailSyncStats };

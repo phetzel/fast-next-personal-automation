@@ -3,11 +3,19 @@ import { EmptyState } from "@/components/shared/feedback";
 import { MetricCard } from "@/components/shared/navigation";
 import { Button, Card, CardContent, CardHeader, CardTitle, Skeleton } from "@/components/ui";
 import { ROUTES } from "@/lib/constants";
-import type { EmailSyncStats } from "@/types";
-import { AlertCircle, CheckCircle, Inbox, Mail, RefreshCw, Server, Settings } from "lucide-react";
+import type { EmailTriageStats } from "@/types";
+import {
+  AlertCircle,
+  Briefcase,
+  ClipboardList,
+  Mail,
+  Server,
+  Settings,
+  Sparkles,
+} from "lucide-react";
 
 interface EmailOverviewStatsPanelProps {
-  stats: EmailSyncStats | null;
+  stats: EmailTriageStats | null;
   sourcesCount: number;
   isLoading: boolean;
 }
@@ -38,7 +46,7 @@ export function EmailOverviewStatsPanel({
           <EmptyState
             icon={AlertCircle}
             title="No statistics available"
-            description="Connect an email account or trigger a sync to populate metrics."
+            description="Connect an email account or process your inbox to populate metrics."
             action={
               sourcesCount === 0 ? (
                 <Button asChild>
@@ -60,24 +68,29 @@ export function EmailOverviewStatsPanel({
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Mail className="h-5 w-5 text-blue-500" />
-          Sync Statistics
+          Inbox Processing
         </CardTitle>
       </CardHeader>
       <CardContent>
         <div className="grid gap-4 sm:grid-cols-2 md:grid-cols-4">
           <MetricCard title="Connected Sources" value={sourcesCount} icon={Server} tone="blue" />
-          <MetricCard title="Total Syncs" value={stats.total_syncs} icon={RefreshCw} tone="cyan" />
           <MetricCard
-            title="Emails Processed"
-            value={stats.total_emails_processed}
-            icon={Inbox}
+            title="Messages Triaged"
+            value={stats.total_triaged}
+            icon={Sparkles}
             tone="green"
           />
           <MetricCard
-            title="Jobs Found"
-            value={stats.total_jobs_saved}
-            icon={CheckCircle}
+            title="Needs Review"
+            value={stats.review_count}
+            icon={ClipboardList}
             tone="amber"
+          />
+          <MetricCard
+            title="Job Emails"
+            value={stats.by_bucket.jobs ?? 0}
+            icon={Briefcase}
+            tone="cyan"
           />
         </div>
       </CardContent>

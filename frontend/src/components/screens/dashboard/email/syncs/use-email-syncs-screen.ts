@@ -25,10 +25,10 @@ export function useEmailSyncsScreen() {
     onSuccess: async () => {
       setPage(1);
       await queryClient.invalidateQueries({ queryKey: queryKeys.email.all });
-      toast.success("Email sync started");
+      toast.success("Legacy email sync started");
     },
     onError: (error) => {
-      toast.error(error instanceof Error ? error.message : "Failed to trigger email sync");
+      toast.error(error instanceof Error ? error.message : "Failed to trigger legacy email sync");
     },
   });
 

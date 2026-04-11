@@ -1,13 +1,13 @@
 import { Button, Card } from "@/components/ui";
 import type { EmailSource } from "@/types";
-import { Clock, Inbox, Loader2, Mail, RefreshCw, Trash2 } from "lucide-react";
+import { Clock, Inbox, Loader2, Mail, Sparkles, Trash2 } from "lucide-react";
 
 interface ConnectedAccountsCardProps {
   sources: EmailSource[];
   connecting: boolean;
-  syncingSourceId: string | null;
+  processingSourceId: string | null;
   onConnect: () => void;
-  onSync: (sourceId: string) => void;
+  onProcessInbox: (sourceId: string) => void;
   onToggle: (source: EmailSource) => void;
   onDelete: (sourceId: string) => void;
   formatDate: (dateStr: string | null) => string;
@@ -16,9 +16,9 @@ interface ConnectedAccountsCardProps {
 export function ConnectedAccountsCard({
   sources,
   connecting,
-  syncingSourceId,
+  processingSourceId,
   onConnect,
-  onSync,
+  onProcessInbox,
   onToggle,
   onDelete,
   formatDate,
@@ -38,8 +38,8 @@ export function ConnectedAccountsCard({
           <Inbox className="text-muted-foreground mb-4 h-12 w-12" />
           <p className="mb-2 text-lg font-medium">No email accounts connected</p>
           <p className="text-muted-foreground mb-4 text-sm">
-            Connect Gmail to start syncing job emails. A default schedule will be created for you,
-            and you can adjust it on the Schedules page.
+            Connect Gmail to start processing inbox messages. A default inbox triage schedule will
+            be created for you, and you can adjust it on the Schedules page.
           </p>
         </div>
       ) : (
@@ -68,10 +68,12 @@ export function ConnectedAccountsCard({
                   </div>
                   <div className="text-muted-foreground flex items-center gap-2 text-sm">
                     <Clock className="h-3 w-3" />
-                    Last sync: {formatDate(source.last_sync_at)}
+                    Last inbox pass: {formatDate(source.last_triage_at ?? source.last_sync_at)}
                   </div>
-                  {source.last_sync_error && (
-                    <p className="text-destructive mt-1 text-sm">{source.last_sync_error}</p>
+                  {(source.last_triage_error ?? source.last_sync_error) && (
+                    <p className="text-destructive mt-1 text-sm">
+                      {source.last_triage_error ?? source.last_sync_error}
+                    </p>
                   )}
                 </div>
               </div>
@@ -80,15 +82,15 @@ export function ConnectedAccountsCard({
                 <Button
                   variant="outline"
                   size="sm"
-                  onClick={() => onSync(source.id)}
-                  disabled={syncingSourceId === source.id || !source.is_active}
+                  onClick={() => onProcessInbox(source.id)}
+                  disabled={processingSourceId === source.id || !source.is_active}
                 >
-                  {syncingSourceId === source.id ? (
+                  {processingSourceId === source.id ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
                   ) : (
-                    <RefreshCw className="h-4 w-4" />
+                    <Sparkles className="h-4 w-4" />
                   )}
-                  <span className="ml-2">Sync Now</span>
+                  <span className="ml-2">Process Inbox</span>
                 </Button>
                 <Button variant="ghost" size="sm" onClick={() => onToggle(source)}>
                   {source.is_active ? "Pause" : "Resume"}
