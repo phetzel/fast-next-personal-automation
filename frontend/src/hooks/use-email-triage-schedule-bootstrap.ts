@@ -8,6 +8,13 @@ import { useSchedulesQuery } from "./queries/schedules";
 import type { EmailSource, ScheduledTask, ScheduledTaskCreate } from "@/types";
 
 const DEFAULT_TIMEZONE = "America/Los_Angeles";
+const DEFAULT_TRIAGE_CRON = "0 8 * * *";
+const TRIAGE_NAME = "Inbox triage";
+const TRIAGE_DESCRIPTION = "Classify recent inbox messages and route job or finance items.";
+
+function isTriageSchedule(task: ScheduledTask) {
+  return task.schedule_kind === "pipeline" && task.pipeline_name === "email_triage";
+}
 
 export function buildEmailTriageSchedulePayload(
   sources: EmailSource[],
@@ -15,17 +22,19 @@ export function buildEmailTriageSchedulePayload(
   timezone = DEFAULT_TIMEZONE
 ): ScheduledTaskCreate | null {
   const hasActiveSource = sources.some((source) => source.is_active);
-  const hasExistingSchedule = schedules.some((task) => task.pipeline_name === "email_triage");
-
-  if (!hasActiveSource || hasExistingSchedule) {
+  const hasExistingTriageSchedule = schedules.some(isTriageSchedule);
+  if (!hasActiveSource) {
+    return null;
+  }
+  if (hasExistingTriageSchedule) {
     return null;
   }
 
   return {
-    name: "Daily email triage",
-    description: "Default read-only daily inbox triage.",
+    name: TRIAGE_NAME,
+    description: TRIAGE_DESCRIPTION,
     pipeline_name: "email_triage",
-    cron_expression: "0 8 * * *",
+    cron_expression: DEFAULT_TRIAGE_CRON,
     timezone,
     enabled: true,
     color: "amber",

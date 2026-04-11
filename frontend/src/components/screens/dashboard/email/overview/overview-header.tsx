@@ -2,27 +2,23 @@ import { PageHeader } from "@/components/shared/layout";
 import { Button } from "@/components/ui";
 import Link from "next/link";
 import { ROUTES } from "@/lib/constants";
-import { Loader2, RefreshCw, Sparkles } from "lucide-react";
+import { Loader2, Sparkles } from "lucide-react";
 
 interface EmailOverviewHeaderProps {
-  isSyncing: boolean;
-  isTriaging: boolean;
+  isProcessing: boolean;
   hasSources: boolean;
-  onTriggerSync: () => void;
-  onTriggerTriage: () => void;
+  onProcessInbox: () => void;
 }
 
 export function EmailOverviewHeader({
-  isSyncing,
-  isTriaging,
+  isProcessing,
   hasSources,
-  onTriggerSync,
-  onTriggerTriage,
+  onProcessInbox,
 }: EmailOverviewHeaderProps) {
   return (
     <PageHeader
       title="Email Overview"
-      description="Monitor email syncs and processing status"
+      description="Process your inbox, route job and finance emails, and review follow-up queues."
       actions={
         <>
           <Button variant="outline" asChild>
@@ -31,29 +27,16 @@ export function EmailOverviewHeader({
               Open Triage
             </Link>
           </Button>
-          <Button variant="outline" onClick={onTriggerTriage} disabled={isTriaging || !hasSources}>
-            {isTriaging ? (
+          <Button onClick={onProcessInbox} disabled={isProcessing || !hasSources}>
+            {isProcessing ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Triaging...
+                Processing...
               </>
             ) : (
               <>
                 <Sparkles className="mr-2 h-4 w-4" />
-                Run Triage
-              </>
-            )}
-          </Button>
-          <Button onClick={onTriggerSync} disabled={isSyncing || !hasSources}>
-            {isSyncing ? (
-              <>
-                <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Syncing...
-              </>
-            ) : (
-              <>
-                <RefreshCw className="mr-2 h-4 w-4" />
-                Sync Now
+                Process Inbox
               </>
             )}
           </Button>

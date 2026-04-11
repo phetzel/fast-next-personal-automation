@@ -49,9 +49,9 @@ export default function EmailSettingsPage() {
       <ConnectedAccountsCard
         sources={screen.sources}
         connecting={screen.connecting}
-        syncingSourceId={screen.syncingSourceId}
+        processingSourceId={screen.processingSourceId}
         onConnect={screen.onConnect}
-        onSync={screen.onSync}
+        onProcessInbox={screen.onProcessInbox}
         onToggle={screen.onToggle}
         onDelete={screen.onDelete}
         formatDate={screen.formatDate}

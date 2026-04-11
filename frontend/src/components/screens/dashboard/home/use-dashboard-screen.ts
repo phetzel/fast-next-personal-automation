@@ -2,12 +2,11 @@
 
 import { useQueries } from "@tanstack/react-query";
 import { useAuth } from "@/hooks";
-import { buildEmailSyncStats } from "@/hooks/queries/email";
 import { apiClient } from "@/lib/api-client";
 import { queryKeys } from "@/lib/query-keys";
 import type {
   EmailSource,
-  EmailSyncListResponse,
+  EmailTriageStats,
   FinanceStats,
   HealthResponse,
   JobStats,
@@ -36,11 +35,7 @@ export function useDashboardScreen() {
         },
         {
           queryKey: queryKeys.email.stats(),
-          queryFn: async () => {
-            const syncResponse =
-              await apiClient.get<EmailSyncListResponse>("/email/syncs?limit=100");
-            return buildEmailSyncStats(syncResponse);
-          },
+          queryFn: () => apiClient.get<EmailTriageStats>("/email/triage/stats"),
         },
       ],
     });

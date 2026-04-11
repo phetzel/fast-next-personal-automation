@@ -2,9 +2,9 @@
 
 import {
   EmailOverviewHeader,
+  LatestInboxRunPanel,
   EmailOverviewQuickActionsGrid,
   EmailOverviewStatsPanel,
-  RecentSyncsPanel,
   useEmailOverviewScreen,
 } from "@/components/screens/dashboard/email/overview";
 
@@ -14,11 +14,9 @@ export default function EmailOverviewPage() {
   return (
     <div className="space-y-6">
       <EmailOverviewHeader
-        isSyncing={screen.isSyncing}
-        isTriaging={screen.isTriaging}
+        isProcessing={screen.isProcessing}
         hasSources={screen.sources.length > 0}
-        onTriggerSync={screen.handleTriggerSync}
-        onTriggerTriage={screen.handleTriggerTriage}
+        onProcessInbox={screen.handleProcessInbox}
       />
       <EmailOverviewQuickActionsGrid />
       <EmailOverviewStatsPanel
@@ -26,8 +24,8 @@ export default function EmailOverviewPage() {
         sourcesCount={screen.sources.length}
         isLoading={screen.isLoading}
       />
-      <RecentSyncsPanel
-        syncs={screen.syncs}
+      <LatestInboxRunPanel
+        stats={screen.stats}
         isLoading={screen.isLoading}
         sourcesCount={screen.sources.length}
       />

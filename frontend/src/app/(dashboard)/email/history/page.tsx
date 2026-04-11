@@ -16,7 +16,7 @@ export default function EmailHistoryPage() {
         description="Audit the cleanup suggestions and review decisions made in the email area."
         actions={
           <Button variant="outline" asChild>
-            <Link href={ROUTES.EMAIL_SYNCS}>Open Sync History</Link>
+            <Link href={ROUTES.EMAIL_TRIAGE}>Open Triage Queue</Link>
           </Button>
         }
       />

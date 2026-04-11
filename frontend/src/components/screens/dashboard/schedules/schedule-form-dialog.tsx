@@ -96,7 +96,7 @@ export function ScheduleFormDialog({
 
   return (
     <Dialog open={open} onOpenChange={setOpen}>
-      <DialogContent className="max-w-lg">
+      <DialogContent className="max-h-[90vh] overflow-y-auto overscroll-contain sm:max-w-2xl">
         <DialogHeader>
           <DialogTitle>{editingTask ? "Edit Schedule" : "Create Schedule"}</DialogTitle>
           <DialogDescription>

@@ -4,45 +4,41 @@ import { StatPill } from "@/components/shared/navigation";
 import { Skeleton } from "@/components/ui";
 import { ROUTES } from "@/lib/constants";
 import { formatRelativeTime } from "@/lib/formatters";
-import type { EmailSyncStats } from "@/types";
-import { AlertCircle, CheckCircle, Inbox, Mail, RefreshCw, Server, XCircle } from "lucide-react";
+import type { EmailTriageStats } from "@/types";
+import {
+  AlertCircle,
+  Briefcase,
+  CheckCircle,
+  ClipboardList,
+  Mail,
+  Server,
+  Sparkles,
+} from "lucide-react";
 import { AreaOverviewCardShell } from "./area-overview-card-shell";
 
 interface EmailAreaCardProps {
-  stats: EmailSyncStats | null;
+  stats: EmailTriageStats | null;
   sourcesCount: number;
   loading: boolean;
 }
 
-function getSyncStatusDisplay(stats: EmailSyncStats | null) {
-  if (!stats?.last_sync) {
-    return { icon: AlertCircle, color: "text-muted-foreground", label: "No syncs yet" };
+function getEmailStatusDisplay(stats: EmailTriageStats | null) {
+  if (!stats?.last_run) {
+    return { icon: AlertCircle, color: "text-muted-foreground", label: "No inbox passes yet" };
   }
 
-  if (stats.last_sync.status === "completed") {
-    return { icon: CheckCircle, color: "text-green-500", label: "Last sync successful" };
-  }
-
-  if (stats.last_sync.status === "failed") {
-    return { icon: XCircle, color: "text-red-500", label: "Last sync failed" };
-  }
-
-  if (stats.last_sync.status === "running") {
-    return { icon: RefreshCw, color: "text-blue-500 animate-spin", label: "Syncing..." };
-  }
-
-  return { icon: AlertCircle, color: "text-amber-500", label: "Sync pending" };
+  return { icon: CheckCircle, color: "text-green-500", label: "Last inbox pass successful" };
 }
 
 export function EmailAreaCard({ stats, sourcesCount, loading }: EmailAreaCardProps) {
-  const syncStatus = getSyncStatusDisplay(stats);
-  const SyncIcon = syncStatus.icon;
+  const status = getEmailStatusDisplay(stats);
+  const StatusIcon = status.icon;
 
   return (
     <AreaOverviewCardShell
       href={ROUTES.EMAIL}
       title="Email"
-      description="Email sync & processing"
+      description="Inbox triage and routing"
       icon={Mail}
       tone="blue"
       stats={
@@ -61,19 +57,20 @@ export function EmailAreaCard({ stats, sourcesCount, loading }: EmailAreaCardPro
               tone="blue"
               highlight={sourcesCount === 0}
             />
-            <StatPill icon={RefreshCw} label="Syncs" value={stats.total_syncs} tone="cyan" />
+            <StatPill icon={Sparkles} label="Triaged" value={stats.total_triaged} tone="green" />
             <StatPill
-              icon={Inbox}
-              label="Emails"
-              value={stats.total_emails_processed}
-              tone="green"
+              icon={ClipboardList}
+              label="Review"
+              value={stats.review_count}
+              tone="amber"
+              highlight={stats.review_count > 0}
             />
             <StatPill
-              icon={CheckCircle}
-              label="Jobs"
-              value={stats.total_jobs_saved}
-              tone="amber"
-              highlight={stats.total_jobs_saved > 0}
+              icon={Briefcase}
+              label="Job Emails"
+              value={stats.by_bucket.jobs ?? 0}
+              tone="cyan"
+              highlight={(stats.by_bucket.jobs ?? 0) > 0}
             />
           </div>
         ) : (
@@ -85,20 +82,20 @@ export function EmailAreaCard({ stats, sourcesCount, loading }: EmailAreaCardPro
       footer={
         <div className="flex items-center justify-between">
           <div className="flex items-center gap-2">
-            <SyncIcon className={`h-4 w-4 ${syncStatus.color}`} />
+            <StatusIcon className={`h-4 w-4 ${status.color}`} />
             <span className="text-muted-foreground">
-              {stats?.last_sync
-                ? `Last sync ${formatRelativeTime(stats.last_sync.started_at)}`
-                : syncStatus.label}
+              {stats?.last_run
+                ? `Last inbox pass ${formatRelativeTime(stats.last_run.completed_at ?? stats.last_run.started_at)}`
+                : status.label}
             </span>
           </div>
           {sourcesCount === 0 ? (
             <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/10 px-2.5 py-0.5 text-xs font-medium text-amber-600 dark:text-amber-400">
               Connect email
             </span>
-          ) : stats && stats.failed_syncs > 0 ? (
-            <span className="inline-flex items-center gap-1.5 rounded-full bg-red-500/10 px-2.5 py-0.5 text-xs font-medium text-red-600 dark:text-red-400">
-              {stats.failed_syncs} failed
+          ) : stats && stats.review_count > 0 ? (
+            <span className="inline-flex items-center gap-1.5 rounded-full bg-orange-500/10 px-2.5 py-0.5 text-xs font-medium text-orange-600 dark:text-orange-400">
+              {stats.review_count} needs review
             </span>
           ) : null}
         </div>

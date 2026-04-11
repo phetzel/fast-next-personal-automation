@@ -12,19 +12,19 @@ export default function EmailSyncsPage() {
   return (
     <div className="space-y-6">
       <PageHeader
-        title="Sync History"
-        description="View all email sync operations"
+        title="Legacy Sync History"
+        description="Fallback job-alert sync runs kept for compatibility and backfills."
         actions={
           <Button onClick={screen.handleTriggerSync} disabled={screen.isSyncing}>
             {screen.isSyncing ? (
               <>
                 <Loader2 className="mr-2 h-4 w-4 animate-spin" />
-                Syncing...
+                Running...
               </>
             ) : (
               <>
                 <RefreshCw className="mr-2 h-4 w-4" />
-                Sync Now
+                Run Legacy Sync
               </>
             )}
           </Button>
@@ -33,7 +33,7 @@ export default function EmailSyncsPage() {
 
       <Card>
         <CardHeader>
-          <CardTitle>All Syncs ({screen.total})</CardTitle>
+          <CardTitle>All Legacy Sync Runs ({screen.total})</CardTitle>
         </CardHeader>
         <CardContent>
           {screen.isLoading ? (
@@ -45,8 +45,8 @@ export default function EmailSyncsPage() {
           ) : screen.syncs.length === 0 ? (
             <EmptyState
               icon={AlertCircle}
-              title="No syncs found"
-              description="Click 'Sync Now' to start syncing emails."
+              title="No legacy sync runs found"
+              description="Use inbox processing for normal email handling. This view is legacy."
             />
           ) : (
             <SyncHistoryList

@@ -52,8 +52,8 @@ describe("buildEmailTriageSchedulePayload", () => {
     );
 
     expect(payload).toEqual({
-      name: "Daily email triage",
-      description: "Default read-only daily inbox triage.",
+      name: "Inbox triage",
+      description: "Classify recent inbox messages and route job or finance items.",
       pipeline_name: "email_triage",
       cron_expression: "0 8 * * *",
       timezone: "America/New_York",

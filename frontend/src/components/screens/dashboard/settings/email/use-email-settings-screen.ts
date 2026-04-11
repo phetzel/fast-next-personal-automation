@@ -22,7 +22,7 @@ import type {
   EmailDestination,
   EmailDestinationInput,
   EmailSource,
-  EmailSyncOutput,
+  EmailTriageRunResult,
 } from "@/types";
 
 export function useEmailSettingsScreen() {
@@ -30,7 +30,7 @@ export function useEmailSettingsScreen() {
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();
   const [connecting, setConnecting] = useState(false);
-  const [syncingSourceId, setSyncingSourceId] = useState<string | null>(null);
+  const [processingSourceId, setProcessingSourceId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -54,23 +54,23 @@ export function useEmailSettingsScreen() {
     }
   }, [searchParams]);
 
-  const syncMutation = useMutation({
+  const processInboxMutation = useMutation({
     mutationFn: (sourceId: string) =>
-      apiClient.post<EmailSyncOutput>(`/email/sources/${sourceId}/sync`),
+      apiClient.post<EmailTriageRunResult>("/email/triage/run", { source_id: sourceId }),
     onSuccess: async (result) => {
       await queryClient.invalidateQueries({ queryKey: queryKeys.email.all });
-      const message = `Synced ${result.emails_processed} emails, extracted ${result.jobs_extracted} items, saved ${result.jobs_saved} new`;
+      const message = `Processed ${result.messages_triaged} messages, routed ${result.routed_job_messages} job emails, created ${result.created_jobs} jobs`;
       setSuccess(message);
-      toast.success("Email sync complete");
+      toast.success("Inbox processing complete");
     },
     onError: (mutationError) => {
       const message =
-        mutationError instanceof Error ? mutationError.message : "Failed to sync email source";
+        mutationError instanceof Error ? mutationError.message : "Failed to process inbox";
       setError(message);
       toast.error(message);
     },
     onSettled: () => {
-      setSyncingSourceId(null);
+      setProcessingSourceId(null);
     },
   });
 
@@ -124,7 +124,7 @@ export function useEmailSettingsScreen() {
     senderRulesSaving:
       createRuleMutation.isPending || updateRuleMutation.isPending || deleteRuleMutation.isPending,
     connecting,
-    syncingSourceId,
+    processingSourceId,
     error:
       error ??
       (sourcesQuery.error instanceof Error
@@ -161,11 +161,11 @@ export function useEmailSettingsScreen() {
         setConnecting(false);
       }
     },
-    onSync: async (sourceId: string) => {
+    onProcessInbox: async (sourceId: string) => {
       setError(null);
-      setSyncingSourceId(sourceId);
+      setProcessingSourceId(sourceId);
       try {
-        return await syncMutation.mutateAsync(sourceId);
+        return await processInboxMutation.mutateAsync(sourceId);
       } catch {
         return null;
       }
@@ -181,7 +181,7 @@ export function useEmailSettingsScreen() {
     onDelete: async (sourceId: string) => {
       const confirmed = await confirmDialog({
         title: "Disconnect email account?",
-        description: "This will stop syncing the selected email account.",
+        description: "This will stop inbox processing for the selected email account.",
         confirmLabel: "Disconnect",
         destructive: true,
       });

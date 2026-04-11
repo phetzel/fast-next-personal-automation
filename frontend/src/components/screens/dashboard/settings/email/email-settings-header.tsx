@@ -4,7 +4,7 @@ export function EmailSettingsHeader() {
   return (
     <PageHeader
       title="Email Integration"
-      description="Connect Gmail to sync job emails into the app with an editable default schedule"
+      description="Connect Gmail to process inbox messages with a triage-first default schedule"
     />
   );
 }

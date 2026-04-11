@@ -4,7 +4,7 @@ System crons (hardcoded, not user-manageable):
   - process_due_recurring_expenses: daily at midnight UTC
 
 User-scheduled pipelines (via ScheduledTask / calendar UI):
-  - email_sync_jobs: users can edit the default schedule created on Gmail connect
+  - email_triage: default inbox-processing schedule created on Gmail connect
   - finance_email_sync: users schedule their own sync frequency
 """
 
@@ -19,13 +19,13 @@ logger = logging.getLogger(__name__)
 # These are picked up by the scheduler
 
 
-@broker.task  # Legacy helper; normal email schedules execute email_sync_jobs directly.
+@broker.task  # Legacy helper retained for sender-based backfills.
 async def sync_all_email_sources() -> dict:
     """Sync job emails for all active email sources.
 
     This helper groups sources by user and invokes the email_sync_jobs pipeline once
-    per user. Normal recurring email syncs are created as ScheduledTask records when
-    Gmail is connected and run via the generic scheduled pipeline executor.
+    per user. It is retained as a legacy sender-based backfill path; normal recurring
+    email work now runs through the email_triage scheduled pipeline instead.
 
     Returns:
         Dict with sync results summary
